@@ -295,6 +295,8 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
   <button onclick="showPage('profilePage',this)"><span>👤</span>Profil</button>
 </nav>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
 <script>
 const categoryData = [
   ["Semua","🛍️"],
@@ -474,5 +476,23 @@ renderProducts();
 renderFavorites();
 updateProfile();
 </script>
+
+<script>
+window.addEventListener("load", async () => {
+  if (typeof tesKoneksiSupabase !== "function") {
+    alert("Pustaka Supabase belum berhasil dimuat.");
+    return;
+  }
+
+  const berhasil = await tesKoneksiSupabase();
+
+  if (berhasil) {
+    alert("Supabase berhasil terhubung!");
+  } else {
+    alert("Koneksi Supabase gagal. Periksa koneksi internet dan pengaturan Supabase.");
+  }
+});
+</script>
+
 </body>
 </html>

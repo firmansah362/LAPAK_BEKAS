@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lapak Bekas</title>
+<style>
+:root {
+  --green:#16834b;
+  --dark:#11683c;
+  --light:#eaf7ef;
+  --bg:#f5f7f5;
+  --text:#202820;
+  --muted:#778078;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  padding-bottom:78px;
+}
+header {
+  background:var(--green);
+  color:white;
+  padding:19px 16px 17px;
+}
+.brand { font-size:23px; font-weight:bold; }
+.slogan { font-size:12px; margin-top:4px; opacity:.9; }
+.search {
+  display:flex;
+  gap:8px;
+  margin-top:16px;
+}
+.search input {
+  flex:1;
+  border:0;
+  border-radius:10px;
+  padding:13px;
+  font-size:14px;
+  outline:none;
+}
+.search button {
+  border:0;
+  border-radius:10px;
+  background:#dff5e7;
+  color:var(--dark);
+  padding:0 15px;
+  font-weight:bold;
+}
+main { padding:15px; max-width:700px; margin:auto; }
+.section-title {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin:20px 0 12px;
+}
+.section-title h3 { margin:0; font-size:17px; }
+.small { color:var(--muted); font-size:12px; }
+.banner {
+  background:linear-gradient(120deg,#11683c,#2ca766);
+  color:white;
+  padding:19px;
+  border-radius:15px;
+}
+.banner h2 { margin:0 0 7px; font-size:21px; }
+.banner p { margin:0; font-size:13px; line-height:1.5; }
+.categories {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:9px;
+}
+.category {
+  background:white;
+  border-radius:12px;
+  padding:13px 4px;
+  text-align:center;
+  border:1px solid #edf0ed;
+  font-size:12px;
+  cursor:pointer;
+}
+.category .emoji { display:block; font-size:25px; margin-bottom:7px; }
+.category.active { background:var(--light); border:1px solid var(--green); }
+.products {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+.product {
+  background:white;
+  border-radius:13px;
+  overflow:hidden;
+  border:1px solid #edf0ed;
+  cursor:pointer;
+}
+.product-image {
+  height:120px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:#e9f2eb;
+  font-size:48px;
+}
+.product-info { padding:11px; }
+.product-name { font-size:14px; font-weight:bold; min-height:34px; }
+.price { color:var(--green); font-weight:bold; margin-top:7px; font-size:14px; }
+.location { color:var(--muted); font-size:11px; margin-top:6px; }
+.heart {
+  float:right;
+  border:0;
+  background:none;
+  font-size:20px;
+  color:#999;
+  cursor:pointer;
+}
+.heart.saved { color:#e34b58; }
+.empty {
+  grid-column:1/-1;
+  text-align:center;
+  color:var(--muted);
+  padding:30px 10px;
+  background:white;
+  border-radius:12px;
+}
+nav {
+  position:fixed;
+  bottom:0;
+  left:0;
+  right:0;
+  background:white;
+  display:flex;
+  justify-content:space-around;
+  padding:9px 2px calc(9px + env(safe-area-inset-bottom));
+  border-top:1px solid #e5e9e5;
+  z-index:5;
+}
+nav button {
+  background:none;
+  border:0;
+  color:#788078;
+  font-size:11px;
+  cursor:pointer;
+}
+nav button span { display:block; font-size:21px; margin-bottom:3px; }
+nav button.active { color:var(--green); font-weight:bold; }
+.page { display:none; }
+.page.active { display:block; }
+.panel {
+  background:white;
+  padding:16px;
+  border-radius:13px;
+  margin-bottom:13px;
+}
+label { display:block; font-size:13px; margin:13px 0 6px; font-weight:bold; }
+input,select,textarea {
+  width:100%;
+  padding:12px;
+  border:1px solid #dce3dc;
+  border-radius:9px;
+  font-size:14px;
+  background:white;
+}
+textarea { min-height:85px; resize:vertical; }
+.primary {
+  width:100%;
+  border:0;
+  background:var(--green);
+  color:white;
+  border-radius:10px;
+  padding:14px;
+  font-size:15px;
+  font-weight:bold;
+  margin-top:15px;
+  cursor:pointer;
+}
+.secondary {
+  border:1px solid var(--green);
+  color:var(--green);
+  background:white;
+  border-radius:9px;
+  padding:10px 13px;
+  cursor:pointer;
+}
+.detail-emoji {
+  background:#e9f2eb;
+  height:190px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:75px;
+  border-radius:13px;
+}
+.detail-price { font-size:23px; color:var(--green); font-weight:bold; margin:12px 0; }
+.back { margin-bottom:12px; }
+hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">♻️ Lapak Bekas</div>
+  <div class="slogan">Barang Bekas, Kesempatan Baru.</div>
+  <div class="search">
+    <input id="searchInput" placeholder="Cari barang bekas..." oninput="renderProducts()">
+    <button onclick="renderProducts()">Cari</button>
+  </div>
+</header>
+
+<main>
+  <section id="homePage" class="page active">
+    <div class="banner">
+      <h2>Temukan Barang, Beri Kesempatan Baru!</h2>
+      <p>Jual dan beli barang bekas dengan mudah. Mulai dari barang rumah tangga sampai barang rongsok.</p>
+    </div>
+
+    <div class="section-title"><h3>Kategori</h3></div>
+    <div class="categories" id="categories"></div>
+
+    <div class="section-title">
+      <h3 id="productHeading">Barang Terbaru</h3>
+      <span class="small" onclick="clearCategory()">Lihat semua</span>
+    </div>
+    <div class="products" id="productList"></div>
+  </section>
+
+  <section id="sellPage" class="page">
+    <div class="section-title"><h3>Jual Barang</h3></div>
+    <div class="panel">
+      <p class="small">Isi informasi barang yang ingin kamu jual.</p>
+      <form id="sellForm">
+        <label>Nama barang</label>
+        <input id="itemName" required maxlength="60" placeholder="Contoh: Sepeda bekas">
+
+        <label>Harga (Rp)</label>
+        <input id="itemPrice" type="number" min="0" required placeholder="Contoh: 150000">
+
+        <label>Kategori</label>
+        <select id="itemCategory">
+          <option>Elektronik</option>
+          <option>Kendaraan</option>
+          <option>Rumah Tangga</option>
+          <option>Fashion</option>
+          <option>Lapak Rongsok</option>
+          <option>Lainnya</option>
+        </select>
+
+        <label>Kondisi barang</label>
+        <select id="itemCondition">
+          <option>Bekas - masih bagus</option>
+          <option>Bekas - cukup baik</option>
+          <option>Perlu diperbaiki</option>
+          <option>Barang rongsok</option>
+        </select>
+
+        <label>Lokasi</label>
+        <input id="itemLocation" required maxlength="60" placeholder="Contoh: Jabung, Malang">
+
+        <label>Deskripsi</label>
+        <textarea id="itemDescription" maxlength="500" placeholder="Jelaskan kondisi barang..."></textarea>
+
+        <button class="primary" type="submit">Pasang Barang</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="favoritePage" class="page">
+    <div class="section-title"><h3>Barang Favorit</h3></div>
+    <div class="products" id="favoriteList"></div>
+  </section>
+
+  <section id="profilePage" class="page">
+    <div class="section-title"><h3>Profil Saya</h3></div>
+    <div class="panel">
+      <div style="font-size:45px">👤</div>
+      <h3>Pengguna Lapak Bekas</h3>
+      <p class="small">Versi percobaan aplikasi</p>
+      <hr>
+      <p>Barang yang kamu pasang: <b id="myCount">0</b></p>
+      <p>Barang favorit: <b id="favCount">0</b></p>
+      <p class="small">Pada versi berikutnya kita akan menambahkan akun pengguna dan penyimpanan online.</p>
+    </div>
+  </section>
+
+  <section id="detailPage" class="page">
+    <button class="secondary back" onclick="showPage('homePage')">← Kembali</button>
+    <div class="panel" id="detailContent"></div>
+  </section>
+</main>
+
+<nav>
+  <button class="active" onclick="showPage('homePage',this)"><span>⌂</span>Beranda</button>
+  <button onclick="showPage('favoritePage',this)"><span>♡</span>Favorit</button>
+  <button onclick="showPage('sellPage',this)"><span>＋</span>Jual</button>
+  <button onclick="showPage('profilePage',this)"><span>👤</span>Profil</button>
+</nav>
+
+<script>
+const categoryData = [
+  ["Semua","🛍️"],
+  ["Elektronik","📱"],
+  ["Kendaraan","🏍️"],
+  ["Rumah Tangga","🪑"],
+  ["Fashion","👕"],
+  ["Lapak Rongsok","♻️"],
+  ["Lainnya","📦"]
+];
+
+const sampleProducts = [
+  {id:1,name:"Sepeda bekas",price:350000,category:"Kendaraan",condition:"Bekas - masih bagus",location:"Malang",description:"Sepeda bekas, kondisi masih bisa digunakan.",emoji:"🚲",owner:"Contoh penjual"},
+  {id:2,name:"Kipas angin",price:75000,category:"Elektronik",condition:"Bekas - cukup baik",location:"Jabung",description:"Kipas angin bekas.",emoji:"🌀",owner:"Contoh penjual"},
+  {id:3,name:"Kursi kayu",price:50000,category:"Rumah Tangga",condition:"Bekas - cukup baik",location:"Malang",description:"Kursi kayu bekas.",emoji:"🪑",owner:"Contoh penjual"},
+  {id:4,name:"Tembaga bekas",price:45000,category:"Lapak Rongsok",condition:"Barang rongsok",location:"Jabung",description:"Contoh barang rongsok. Harga contoh, bukan harga pasar.",emoji:"♻️",owner:"Contoh penjual"}
+];
+
+function loadData(key,fallback) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return value === null ? fallback : value;
+  } catch(e) { return fallback; }
+}
+
+let products = loadData("lb_products",sampleProducts);
+let favorites = loadData("lb_favorites",[]);
+let selectedCategory = "Semua";
+
+function saveData() {
+  localStorage.setItem("lb_products",JSON.stringify(products));
+  localStorage.setItem("lb_favorites",JSON.stringify(favorites));
+}
+
+function rupiah(value) {
+  return "Rp " + Number(value).toLocaleString("id-ID");
+}
+
+function showPage(id,button) {
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  if(button) {
+    document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+    button.classList.add("active");
+  }
+  if(id==="favoritePage") renderFavorites();
+  if(id==="profilePage") updateProfile();
+}
+
+function renderCategories() {
+  const box=document.getElementById("categories");
+  box.innerHTML=categoryData.map(([name,emoji])=>
+    `<div class="category ${selectedCategory===name?'active':''}" onclick="chooseCategory('${name}')">
+      <span class="emoji">${emoji}</span>${name}
+    </div>`
+  ).join("");
+}
+
+function chooseCategory(name) {
+  selectedCategory=name;
+  renderCategories();
+  renderProducts();
+}
+
+function clearCategory() {
+  selectedCategory="Semua";
+  renderCategories();
+  renderProducts();
+}
+
+function productCard(p) {
+  const saved=favorites.includes(p.id);
+  return `<div class="product">
+    <div onclick="openDetail(${p.id})">
+      <div class="product-image">${p.emoji || "📦"}</div>
+      <div class="product-info">
+        <div class="product-name">${escapeHTML(p.name)}</div>
+        <div class="price">${rupiah(p.price)}</div>
+        <div class="location">📍 ${escapeHTML(p.location)}</div>
+      </div>
+    </div>
+    <div style="padding:0 10px 10px">
+      <button class="heart ${saved?'saved':''}" onclick="toggleFavorite(${p.id})">${saved?'♥':'♡'}</button>
+      <span class="small">${escapeHTML(p.category)}</span>
+    </div>
+  </div>`;
+}
+
+function renderProducts() {
+  const search=document.getElementById("searchInput").value.toLowerCase();
+  let filtered=products.filter(p=>{
+    const matchCategory=selectedCategory==="Semua" || p.category===selectedCategory;
+    const matchSearch=(p.name+" "+p.location+" "+p.category).toLowerCase().includes(search);
+    return matchCategory && matchSearch;
+  });
+  document.getElementById("productHeading").textContent=selectedCategory==="Semua"?"Barang Terbaru":selectedCategory;
+  document.getElementById("productList").innerHTML=filtered.length
+    ? filtered.slice().reverse().map(productCard).join("")
+    : `<div class="empty">Barang tidak ditemukan.</div>`;
+}
+
+function toggleFavorite(id) {
+  favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];
+  saveData();
+  renderProducts();
+  renderFavorites();
+  updateProfile();
+}
+
+function renderFavorites() {
+  const list=products.filter(p=>favorites.includes(p.id));
+  document.getElementById("favoriteList").innerHTML=list.length
+    ? list.map(productCard).join("")
+    : `<div class="empty">Belum ada barang favorit.</div>`;
+}
+
+function openDetail(id) {
+  const p=products.find(x=>x.id===id);
+  if(!p) return;
+  document.getElementById("detailContent").innerHTML=`
+    <div class="detail-emoji">${p.emoji||"📦"}</div>
+    <h2>${escapeHTML(p.name)}</h2>
+    <div class="detail-price">${rupiah(p.price)}</div>
+    <p>📍 ${escapeHTML(p.location)}</p>
+    <p><b>Kategori:</b> ${escapeHTML(p.category)}</p>
+    <p><b>Kondisi:</b> ${escapeHTML(p.condition)}</p>
+    <hr>
+    <h3>Deskripsi barang</h3>
+    <p>${escapeHTML(p.description||"Tidak ada deskripsi.")}</p>
+    <p class="small">Penjual: ${escapeHTML(p.owner||"Pengguna Lapak Bekas")}</p>
+    <button class="primary" onclick="alert('Fitur chat penjual akan dibuat pada tahap berikutnya.')">Hubungi Penjual</button>
+    <button class="secondary" style="width:100%;margin-top:9px" onclick="toggleFavorite(${p.id});openDetail(${p.id})">♡ Tambahkan ke Favorit</button>
+  `;
+  showPage("detailPage");
+}
+
+function escapeHTML(value) {
+  return String(value??"").replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+document.getElementById("sellForm").addEventListener("submit",function(e) {
+  e.preventDefault();
+  const item={
+    id:Date.now(),
+    name:document.getElementById("itemName").value.trim(),
+    price:Number(document.getElementById("itemPrice").value),
+    category:document.getElementById("itemCategory").value,
+    condition:document.getElementById("itemCondition").value,
+    location:document.getElementById("itemLocation").value.trim(),
+    description:document.getElementById("itemDescription").value.trim(),
+    emoji:"📦",
+    owner:"Pengguna perangkat ini"
+  };
+  if(!item.name || !item.location || item.price<0) {
+    alert("Periksa kembali data barang.");
+    return;
+  }
+  products.push(item);
+  saveData();
+  this.reset();
+  alert("Barang berhasil dipasang di perangkat ini!");
+  selectedCategory="Semua";
+  renderCategories();
+  renderProducts();
+  showPage("homePage",document.querySelector("nav button"));
+});
+
+function updateProfile() {
+  document.getElementById("myCount").textContent=products.filter(p=>p.owner==="Pengguna perangkat ini").length;
+  document.getElementById("favCount").textContent=favorites.length;
+}
+
+renderCategories();
+renderProducts();
+renderFavorites();
+updateProfile();
+</script>
+</body>
+</html>

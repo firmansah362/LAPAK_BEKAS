@@ -6,6 +6,7 @@ import android.webkit.WebView;
 import android.webkit.WebSettings;
 import android.webkit.WebChromeClient;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
 import android.graphics.Color;
 
 public class MainActivity extends Activity {
@@ -22,13 +23,23 @@ public class MainActivity extends Activity {
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        settings.setDatabaseEnabled(true);
 
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(
+                    WebView view,
+                    WebResourceRequest request) {
+                return false;
+            }
+        });
+
         web.setWebChromeClient(new WebChromeClient());
 
         setContentView(web);
 
+        web.clearCache(true);
         web.loadUrl("https://firmansah362.github.io/LAPAK_BEKAS/");
     }
 

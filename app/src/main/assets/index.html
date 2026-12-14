@@ -383,9 +383,9 @@ function clearCategory() {
 }
 
 function productCard(p) {
-  const saved=favorites.includes(p.id);
+  const saved=favorites.some(id=>String(id)===String(p.id));
   return `<div class="product">
-    <div onclick="openDetail(${p.id})">
+    <div onclick="openDetail('${p.id}')" >
       <div class="product-image">${p.emoji || "📦"}</div>
       <div class="product-info">
         <div class="product-name">${escapeHTML(p.name)}</div>
@@ -394,7 +394,7 @@ function productCard(p) {
       </div>
     </div>
     <div style="padding:0 10px 10px">
-      <button class="heart ${saved?'saved':''}" onclick="toggleFavorite(${p.id})">${saved?'♥':'♡'}</button>
+      <button class="heart ${saved?'saved':''}" onclick="toggleFavorite('${p.id}')" >${saved?'♥':'♡'}</button>
       <span class="small">${escapeHTML(p.category)}</span>
     </div>
   </div>`;
@@ -414,7 +414,7 @@ function renderProducts() {
 }
 
 function toggleFavorite(id) {
-  favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];
+  favorites=favorites.some(x=>String(x)===String(id))?favorites.filter(x=>String(x)!==String(id)):[...favorites,id];
   saveData();
   renderProducts();
   renderFavorites();
@@ -422,14 +422,14 @@ function toggleFavorite(id) {
 }
 
 function renderFavorites() {
-  const list=products.filter(p=>favorites.includes(p.id));
+  const list=products.filter(p=>favorites.some(id=>String(id)===String(p.id)));
   document.getElementById("favoriteList").innerHTML=list.length
     ? list.map(productCard).join("")
     : `<div class="empty">Belum ada barang favorit.</div>`;
 }
 
 function openDetail(id) {
-  const p=products.find(x=>x.id===id);
+  const p=products.find(x=>String(x.id)===String(id));
   if(!p) return;
   document.getElementById("detailContent").innerHTML=`
     <div class="detail-emoji">${p.emoji||"📦"}</div>
@@ -443,7 +443,7 @@ function openDetail(id) {
     <p>${escapeHTML(p.description||"Tidak ada deskripsi.")}</p>
     <p class="small">Penjual: ${escapeHTML(p.owner||"Pengguna Lapak Bekas")}</p>
     <button class="primary" onclick="alert('Fitur chat penjual akan dibuat pada tahap berikutnya.')">Hubungi Penjual</button>
-    <button class="secondary" style="width:100%;margin-top:9px" onclick="toggleFavorite(${p.id});openDetail(${p.id})">♡ Tambahkan ke Favorit</button>
+    <button class="secondary" style="width:100%;margin-top:9px" onclick="toggleFavorite('${p.id}');openDetail('${p.id}')" >♡ Tambahkan ke Favorit</button>
   `;
   showPage("detailPage");
 }
@@ -561,32 +561,118 @@ async function siapkanAuth() {
   }
 }
 
-document.getElementById("sellForm").addEventListener("submit",function(e) {
+
+async function muatBarangOnline() {
+  try {
+    const { data, error } = await supabaseClient
+      .from("products")
+      .select("id,seller_id,name,price,category,condition,location,description,image_url,created_at")
+      .order("created_at", { ascending: true });
+
+    if (error) throw error;
+
+    const barangLokal = products.filter(p => !p.online);
+
+    const barangOnline = data.map(row => ({
+      id: String(row.id),
+      seller_id: row.seller_id,
+      name: row.name,
+      price: Number(row.price),
+      category: row.category,
+      condition: row.condition || "Tidak disebutkan",
+      location: row.location,
+      description: row.description || "",
+      emoji: "📦",
+      owner: penggunaAktif && penggunaAktif.id === row.seller_id
+        ? "Saya"
+        : "Penjual Lapak Bekas",
+      online: true
+    }));
+
+    products = [...barangLokal, ...barangOnline];
+    saveData();
+    renderProducts();
+    renderFavorites();
+    updateProfile();
+
+    console.log("Barang online berhasil dimuat:", data.length);
+  } catch (error) {
+    console.error("Gagal memuat barang online:", error.message);
+    throw error;
+  }
+}
+
+document.getElementById("sellForm").addEventListener("submit", async function(e) {
   e.preventDefault();
-  const item={
-    id:Date.now(),
-    name:document.getElementById("itemName").value.trim(),
-    price:Number(document.getElementById("itemPrice").value),
-    category:document.getElementById("itemCategory").value,
-    condition:document.getElementById("itemCondition").value,
-    location:document.getElementById("itemLocation").value.trim(),
-    description:document.getElementById("itemDescription").value.trim(),
-    emoji:"📦",
-    owner:"Pengguna perangkat ini"
+
+  if (!penggunaAktif) {
+    alert("Silakan masuk ke akun sebelum memasang barang.");
+    return;
+  }
+
+  const item = {
+    name: document.getElementById("itemName").value.trim(),
+    price: Number(document.getElementById("itemPrice").value),
+    category: document.getElementById("itemCategory").value,
+    condition: document.getElementById("itemCondition").value,
+    location: document.getElementById("itemLocation").value.trim(),
+    description: document.getElementById("itemDescription").value.trim(),
+    seller_id: penggunaAktif.id
   };
-  if(!item.name || !item.location || item.price<0) {
+
+  if (!item.name || !item.location ||
+      !Number.isFinite(item.price) || item.price < 0) {
     alert("Periksa kembali data barang.");
     return;
   }
-  products.push(item);
-  saveData();
-  this.reset();
-  alert("Barang berhasil dipasang di perangkat ini!");
-  selectedCategory="Semua";
-  renderCategories();
-  renderProducts();
-  showPage("homePage",document.querySelector("nav button"));
+
+  const tombol = this.querySelector('button[type="submit"]');
+  tombol.disabled = true;
+  tombol.textContent = "Menyimpan...";
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("products")
+      .insert(item)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    products.push({
+      id: String(data.id),
+      seller_id: data.seller_id,
+      name: data.name,
+      price: Number(data.price),
+      category: data.category,
+      condition: data.condition || "",
+      location: data.location,
+      description: data.description || "",
+      emoji: "📦",
+      owner: "Saya",
+      online: true
+    });
+
+    saveData();
+    this.reset();
+
+    selectedCategory = "Semua";
+    renderCategories();
+    renderProducts();
+    renderFavorites();
+    updateProfile();
+    showPage("homePage", document.querySelector("nav button"));
+
+    alert("Barang berhasil dipasang dan tersimpan online!");
+  } catch (error) {
+    console.error("Gagal memasang barang:", error);
+    alert("Gagal memasang barang: " + error.message);
+  } finally {
+    tombol.disabled = false;
+    tombol.textContent = "Pasang Barang";
+  }
 });
+
 
 function updateProfile() {
   document.getElementById("myCount").textContent=products.filter(p=>p.owner==="Pengguna perangkat ini").length;
@@ -611,6 +697,11 @@ window.addEventListener("load", async () => {
 
   if (berhasil) {
     alert("Supabase berhasil terhubung!");
+    try {
+      await muatBarangOnline();
+    } catch (error) {
+      alert("Barang online belum bisa dimuat: " + error.message);
+    }
   } else {
     alert("Koneksi Supabase gagal. Periksa koneksi internet dan pengaturan Supabase.");
   }

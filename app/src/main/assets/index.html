@@ -239,9 +239,56 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
   margin-top:6px;
 }
 
+
+/* PEMBESAR FOTO LAPAK BEKAS */
+#photoViewer {
+  position:fixed;
+  inset:0;
+  z-index:99999;
+  background:rgba(0,0,0,.96);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  padding:12px;
+  box-sizing:border-box;
+}
+
+#photoViewer.active {
+  display:flex;
+}
+
+#photoViewer img {
+  max-width:100%;
+  max-height:100%;
+  object-fit:contain;
+  display:block;
+}
+
+#photoViewerClose {
+  position:absolute;
+  top:18px;
+  right:18px;
+  width:44px;
+  height:44px;
+  border:0;
+  border-radius:50%;
+  background:rgba(255,255,255,.2);
+  color:white;
+  font-size:28px;
+  z-index:2;
+}
+
 </style>
 </head>
 <body>
+
+<div id="photoViewer" onclick="tutupFoto()">
+  <button id="photoViewerClose" onclick="event.stopPropagation();tutupFoto()">×</button>
+  <img id="photoViewerImage" src="" alt="Foto barang"
+       onclick="event.stopPropagation()">
+</div>
+
+
 
 <header>
   <div class="brand">♻️ Lapak Bekas</div>
@@ -522,12 +569,44 @@ function renderFavorites() {
     : `<div class="empty">Belum ada barang favorit.</div>`;
 }
 
+
+let photoViewerOpen = false;
+
+function bukaFoto(url) {
+  if (!url) return;
+
+  const viewer = document.getElementById("photoViewer");
+  const gambar = document.getElementById("photoViewerImage");
+
+  gambar.src = url;
+  viewer.classList.add("active");
+  photoViewerOpen = true;
+
+  history.pushState({photoViewer: true}, "", "#foto");
+}
+
+function tutupFoto() {
+  if (!photoViewerOpen) return;
+  history.back();
+}
+
+window.addEventListener("popstate", function() {
+  if (photoViewerOpen) {
+    const viewer = document.getElementById("photoViewer");
+    const gambar = document.getElementById("photoViewerImage");
+
+    viewer.classList.remove("active");
+    gambar.src = "";
+    photoViewerOpen = false;
+  }
+});
+
 function openDetail(id) {
   const p=products.find(x=>String(x.id)===String(id));
   if(!p) return;
   document.getElementById("detailContent").innerHTML=`
     <div class="detail-emoji">${p.image_url
-      ? `<img src="${escapeHTML(p.image_url)}" alt="${escapeHTML(p.name)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;border-radius:12px">`
+      ? `<img src="${escapeHTML(p.image_url)}" alt="${escapeHTML(p.name)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;border-radius:12px;cursor:zoom-in" onclick="event.stopPropagation();bukaFoto(this.src)">`
       : (p.emoji || "📦")}</div>
     <h2>${escapeHTML(p.name)}</h2>
     <div class="detail-price">${rupiah(p.price)}</div>

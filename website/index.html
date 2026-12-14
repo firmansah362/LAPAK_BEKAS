@@ -37,11 +37,11 @@ header {
   color:var(--biru);
 }
 .logo-icon {
-  width:42px;height:42px;
-  display:grid;place-items:center;
+  width:42px;
+  height:42px;
+  object-fit:contain;
   border-radius:12px;
-  color:white;background:var(--biru);
-  font-size:23px;
+  display:block;
 }
 nav a {
   color:var(--gelap);
@@ -148,12 +148,13 @@ footer {
   section {padding:48px 7%}
 }
 </style>
+  <link rel="icon" type="image/png" href="logo.png">
 </head>
 <body>
 
 <header>
   <div class="logo">
-    <div class="logo-icon">🛍</div>
+    <img src="logo.png" alt="Logo Lapak Bekas" class="logo-icon">
     Lapak Bekas
   </div>
   <nav>

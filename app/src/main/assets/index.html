@@ -194,6 +194,47 @@ textarea { min-height:85px; resize:vertical; }
 .detail-price { font-size:23px; color:var(--green); font-weight:bold; margin:12px 0; }
 .back { margin-bottom:12px; }
 hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
+
+/* TAMPILAN CHAT LAPAK BEKAS */
+.chat-card {
+  background:white;
+  border:1px solid #e5e9e5;
+  border-radius:12px;
+  padding:14px;
+  margin-bottom:10px;
+  cursor:pointer;
+}
+.chat-card:active {
+  background:var(--light);
+}
+.chat-messages {
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  max-height:55vh;
+  overflow-y:auto;
+  padding:12px 4px;
+}
+.chat-message {
+  align-self:flex-start;
+  max-width:85%;
+  background:#edf1ed;
+  border-radius:12px 12px 12px 3px;
+  padding:10px 12px;
+  overflow-wrap:anywhere;
+}
+.chat-message.mine {
+  align-self:flex-end;
+  background:#dff5e7;
+  border-radius:12px 12px 3px 12px;
+}
+.chat-time {
+  display:block;
+  color:var(--muted);
+  font-size:10px;
+  margin-top:6px;
+}
+
 </style>
 </head>
 <body>
@@ -269,6 +310,37 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
     <div class="products" id="favoriteList"></div>
   </section>
 
+  <section id="chatPage" class="page">
+    <div class="section-title"><h3>Pesan Saya</h3></div>
+
+    <div id="chatList">
+      <div class="panel">
+        Belum ada percakapan.
+      </div>
+    </div>
+
+    <div id="chatRoom" style="display:none">
+      <button class="secondary back"
+        onclick="tampilkanDaftarChat()">← Daftar Chat</button>
+
+      <div class="panel">
+        <h3 id="chatProductTitle">Percakapan</h3>
+
+        <button class="secondary"
+          onclick="muatPesanChat()">↻ Segarkan Pesan</button>
+
+        <div id="chatMessages" class="chat-messages"></div>
+
+        <form id="chatForm" onsubmit="kirimPesan(event)">
+          <label>Pesan</label>
+          <textarea id="chatInput" maxlength="3000"
+            required placeholder="Tulis pesan..."></textarea>
+          <button class="primary" type="submit">Kirim Pesan</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
   <section id="profilePage" class="page">
     <div class="section-title"><h3>Profil Saya</h3></div>
     <div class="panel">
@@ -307,6 +379,7 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
   <button class="active" onclick="showPage('homePage',this)"><span>⌂</span>Beranda</button>
   <button onclick="showPage('favoritePage',this)"><span>♡</span>Favorit</button>
   <button onclick="showPage('sellPage',this)"><span>＋</span>Jual</button>
+  <button onclick="bukaDaftarChat(this)"><span>💬</span>Chat</button>
   <button onclick="showPage('profilePage',this)"><span>👤</span>Profil</button>
 </nav>
 
@@ -442,7 +515,7 @@ function openDetail(id) {
     <h3>Deskripsi barang</h3>
     <p>${escapeHTML(p.description||"Tidak ada deskripsi.")}</p>
     <p class="small">Penjual: ${escapeHTML(p.owner||"Pengguna Lapak Bekas")}</p>
-    <button class="primary" onclick="alert('Fitur chat penjual akan dibuat pada tahap berikutnya.')">Hubungi Penjual</button>
+    <button class="primary" onclick="mulaiChat('${p.id}')">💬 Hubungi Penjual</button>
     <button class="secondary" style="width:100%;margin-top:9px" onclick="toggleFavorite('${p.id}');openDetail('${p.id}')" >♡ Tambahkan ke Favorit</button>
   `;
   showPage("detailPage");
@@ -672,6 +745,263 @@ document.getElementById("sellForm").addEventListener("submit", async function(e)
     tombol.textContent = "Pasang Barang";
   }
 });
+
+
+
+let percakapanAktif = null;
+
+async function bukaDaftarChat(button) {
+  if (!penggunaAktif) {
+    alert("Silakan masuk ke akun terlebih dahulu untuk menggunakan Chat.");
+    showPage("profilePage");
+    return;
+  }
+
+  showPage("chatPage", button);
+  await muatDaftarChat();
+}
+
+async function muatDaftarChat() {
+  const box = document.getElementById("chatList");
+  document.getElementById("chatRoom").style.display = "none";
+  box.style.display = "block";
+  box.innerHTML = '<div class="panel">Memuat percakapan...</div>';
+
+  if (!penggunaAktif) {
+    box.innerHTML = '<div class="panel">Silakan masuk ke akun.</div>';
+    return;
+  }
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("conversations")
+      .select("id,product_id,buyer_id,seller_id,created_at")
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      box.innerHTML = '<div class="panel">Belum ada percakapan. Hubungi penjual dari halaman detail barang.</div>';
+      return;
+    }
+
+    const ids = [...new Set(data.map(c => c.product_id))];
+
+    const { data: barang, error: errorBarang } = await supabaseClient
+      .from("products")
+      .select("id,name")
+      .in("id", ids);
+
+    if (errorBarang) throw errorBarang;
+
+    const namaBarang = {};
+    (barang || []).forEach(b => namaBarang[b.id] = b.name);
+
+    box.innerHTML = data.map(c => {
+      const nama = escapeHTML(namaBarang[c.product_id] || "Barang");
+      const peran = c.buyer_id === penggunaAktif.id ? "Pembeli" : "Penjual";
+
+      return `
+        <div class="chat-card" onclick="bukaPercakapan('${c.id}')">
+          <b>📦 ${nama}</b>
+          <p class="small">${peran}</p>
+          <span class="small">Buka percakapan →</span>
+        </div>
+      `;
+    }).join("");
+
+  } catch (error) {
+    console.error("Gagal memuat chat:", error);
+    box.innerHTML = '<div class="panel">Gagal memuat chat: ' +
+      escapeHTML(error.message) + '</div>';
+  }
+}
+
+async function mulaiChat(productId) {
+  if (!penggunaAktif) {
+    alert("Silakan masuk ke akun terlebih dahulu.");
+    showPage("profilePage");
+    return;
+  }
+
+  const p = products.find(x => String(x.id) === String(productId));
+
+  if (!p || !p.online || !p.seller_id) {
+    alert("Chat hanya tersedia untuk barang online yang memiliki akun penjual.");
+    return;
+  }
+
+  if (p.seller_id === penggunaAktif.id) {
+    alert("Kamu tidak bisa menghubungi akun sendiri sebagai pembeli.");
+    return;
+  }
+
+  try {
+    let { data, error } = await supabaseClient
+      .from("conversations")
+      .select("id")
+      .eq("product_id", p.id)
+      .eq("buyer_id", penggunaAktif.id)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!data) {
+      const hasil = await supabaseClient
+        .from("conversations")
+        .insert({
+          product_id: p.id,
+          buyer_id: penggunaAktif.id,
+          seller_id: p.seller_id
+        })
+        .select("id")
+        .single();
+
+      if (hasil.error) {
+        const ulang = await supabaseClient
+          .from("conversations")
+          .select("id")
+          .eq("product_id", p.id)
+          .eq("buyer_id", penggunaAktif.id)
+          .maybeSingle();
+
+        if (ulang.error || !ulang.data) throw hasil.error;
+        data = ulang.data;
+      } else {
+        data = hasil.data;
+      }
+    }
+
+    showPage("chatPage");
+    await bukaPercakapan(data.id);
+
+  } catch (error) {
+    console.error("Gagal membuka chat:", error);
+    alert("Tidak dapat membuka chat: " + error.message);
+  }
+}
+
+async function bukaPercakapan(id) {
+  if (!penggunaAktif) {
+    alert("Silakan masuk kembali.");
+    return;
+  }
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("conversations")
+      .select("id,product_id,buyer_id,seller_id")
+      .eq("id", id)
+      .single();
+
+    if (error) throw error;
+
+    percakapanAktif = data;
+
+    const { data: barang, error: errorBarang } = await supabaseClient
+      .from("products")
+      .select("name")
+      .eq("id", data.product_id)
+      .single();
+
+    if (errorBarang) throw errorBarang;
+
+    document.getElementById("chatProductTitle").textContent =
+      "Chat: " + barang.name;
+
+    document.getElementById("chatList").style.display = "none";
+    document.getElementById("chatRoom").style.display = "block";
+
+    await muatPesanChat();
+
+  } catch (error) {
+    alert("Gagal membuka percakapan: " + error.message);
+  }
+}
+
+async function muatPesanChat() {
+  if (!percakapanAktif || !penggunaAktif) return;
+
+  const box = document.getElementById("chatMessages");
+  box.innerHTML = '<p class="small">Memuat pesan...</p>';
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("messages")
+      .select("id,sender_id,body,created_at")
+      .eq("conversation_id", percakapanAktif.id)
+      .order("created_at", { ascending: true });
+
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      box.innerHTML = '<p class="small">Belum ada pesan. Mulailah percakapan.</p>';
+      return;
+    }
+
+    box.innerHTML = data.map(m => {
+      const milikSaya = m.sender_id === penggunaAktif.id;
+      const waktu = new Date(m.created_at).toLocaleString("id-ID");
+
+      return `
+        <div class="chat-message ${milikSaya ? "mine" : ""}">
+          ${escapeHTML(m.body)}
+          <span class="chat-time">${milikSaya ? "Kamu" : "Pengguna lain"} · ${escapeHTML(waktu)}</span>
+        </div>
+      `;
+    }).join("");
+
+    box.scrollTop = box.scrollHeight;
+
+  } catch (error) {
+    box.innerHTML = '<p class="small">Gagal memuat pesan: ' +
+      escapeHTML(error.message) + '</p>';
+  }
+}
+
+async function kirimPesan(event) {
+  event.preventDefault();
+
+  if (!percakapanAktif || !penggunaAktif) {
+    alert("Percakapan belum tersedia.");
+    return;
+  }
+
+  const input = document.getElementById("chatInput");
+  const body = input.value.trim();
+
+  if (!body) return;
+
+  const tombol = document.querySelector("#chatForm button[type='submit']");
+  tombol.disabled = true;
+  tombol.textContent = "Mengirim...";
+
+  try {
+    const { error } = await supabaseClient
+      .from("messages")
+      .insert({
+        conversation_id: percakapanAktif.id,
+        sender_id: penggunaAktif.id,
+        body: body
+      });
+
+    if (error) throw error;
+
+    input.value = "";
+    await muatPesanChat();
+
+  } catch (error) {
+    alert("Pesan gagal dikirim: " + error.message);
+  } finally {
+    tombol.disabled = false;
+    tombol.textContent = "Kirim Pesan";
+  }
+}
+
+function tampilkanDaftarChat() {
+  percakapanAktif = null;
+  muatDaftarChat();
+}
 
 
 function updateProfile() {

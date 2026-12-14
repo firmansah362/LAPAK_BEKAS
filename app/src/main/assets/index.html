@@ -273,12 +273,27 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
     <div class="section-title"><h3>Profil Saya</h3></div>
     <div class="panel">
       <div style="font-size:45px">👤</div>
-      <h3>Pengguna Lapak Bekas</h3>
-      <p class="small">Versi percobaan aplikasi</p>
+      <h3 id="accountTitle">Akun Lapak Bekas</h3>
+      <p id="accountStatus" class="small">Memeriksa status akun...</p>
+      <hr>
+      <div id="authForm">
+        <label>Email</label>
+        <input id="authEmail" type="email" required maxlength="120"
+          placeholder="Masukkan email kamu">
+        <label>Kata sandi</label>
+        <input id="authPassword" type="password" required minlength="6"
+          placeholder="Minimal 6 karakter">
+        <button class="primary" type="button" onclick="daftarAkun()">Daftar Akun</button>
+        <button class="secondary" type="button" style="width:100%;margin-top:10px"
+          onclick="masukAkun()">Masuk</button>
+      </div>
+      <div id="authActions" style="display:none">
+        <button class="secondary" type="button" style="width:100%"
+          onclick="keluarAkun()">Keluar dari Akun</button>
+      </div>
       <hr>
       <p>Barang yang kamu pasang: <b id="myCount">0</b></p>
       <p>Barang favorit: <b id="favCount">0</b></p>
-      <p class="small">Pada versi berikutnya kita akan menambahkan akun pengguna dan penyimpanan online.</p>
     </div>
   </section>
 
@@ -439,6 +454,113 @@ function escapeHTML(value) {
   }[c]));
 }
 
+
+let penggunaAktif = null;
+
+function perbaruiTampilanAkun() {
+  const status = document.getElementById("accountStatus");
+  const form = document.getElementById("authForm");
+  const actions = document.getElementById("authActions");
+  const title = document.getElementById("accountTitle");
+
+  if (penggunaAktif) {
+    title.textContent = "Akun Saya";
+    status.textContent = "Masuk sebagai: " + penggunaAktif.email;
+    form.style.display = "none";
+    actions.style.display = "block";
+  } else {
+    title.textContent = "Akun Lapak Bekas";
+    status.textContent = "Silakan daftar atau masuk untuk menggunakan akun.";
+    form.style.display = "block";
+    actions.style.display = "none";
+  }
+}
+
+async function daftarAkun() {
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+
+  if (!email || password.length < 6) {
+    alert("Masukkan email yang benar dan kata sandi minimal 6 karakter.");
+    return;
+  }
+
+  try {
+    const { data, error } = await supabaseClient.auth.signUp({
+      email: email,
+      password: password
+    });
+
+    if (error) throw error;
+
+    if (data.session) {
+      penggunaAktif = data.user;
+      perbaruiTampilanAkun();
+      alert("Pendaftaran berhasil. Akun kamu sudah masuk.");
+    } else {
+      alert("Pendaftaran berhasil. Periksa email untuk konfirmasi, lalu masuk menggunakan akun kamu.");
+    }
+  } catch (error) {
+    alert("Pendaftaran gagal: " + error.message);
+  }
+}
+
+async function masukAkun() {
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+
+  if (!email || !password) {
+    alert("Masukkan email dan kata sandi terlebih dahulu.");
+    return;
+  }
+
+  try {
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+      email: email,
+      password: password
+    });
+
+    if (error) throw error;
+
+    penggunaAktif = data.user;
+    perbaruiTampilanAkun();
+    alert("Berhasil masuk ke Lapak Bekas.");
+  } catch (error) {
+    alert("Gagal masuk: " + error.message);
+  }
+}
+
+async function keluarAkun() {
+  try {
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) throw error;
+
+    penggunaAktif = null;
+    perbaruiTampilanAkun();
+    alert("Kamu sudah keluar dari akun.");
+  } catch (error) {
+    alert("Gagal keluar: " + error.message);
+  }
+}
+
+async function siapkanAuth() {
+  try {
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+
+    penggunaAktif = data.session ? data.session.user : null;
+    perbaruiTampilanAkun();
+
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      penggunaAktif = session ? session.user : null;
+      perbaruiTampilanAkun();
+    });
+  } catch (error) {
+    document.getElementById("accountStatus").textContent =
+      "Gagal memeriksa akun: " + error.message;
+  }
+}
+
 document.getElementById("sellForm").addEventListener("submit",function(e) {
   e.preventDefault();
   const item={
@@ -475,6 +597,7 @@ renderCategories();
 renderProducts();
 renderFavorites();
 updateProfile();
+siapkanAuth();
 </script>
 
 <script>

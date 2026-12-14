@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1769d2">
+<meta name="description" content="Lapak Bekas - Marketplace barang bekas. Jual dan temukan barang bekas dengan mudah.">
+<title>Lapak Bekas - Marketplace Barang Bekas</title>
+<style>
+:root {
+  --biru:#1769d2;
+  --biru2:#2785f5;
+  --muda:#eaf3ff;
+  --gelap:#172b49;
+  --abu:#64748b;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;
+  font-family:Arial,sans-serif;
+  color:var(--gelap);
+  background:white;
+}
+header {
+  padding:18px 7%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:white;
+}
+.logo {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font-size:21px;
+  font-weight:bold;
+  color:var(--biru);
+}
+.logo-icon {
+  width:42px;height:42px;
+  display:grid;place-items:center;
+  border-radius:12px;
+  color:white;background:var(--biru);
+  font-size:23px;
+}
+nav a {
+  color:var(--gelap);
+  text-decoration:none;
+  margin-left:22px;
+  font-size:14px;
+}
+.hero {
+  padding:75px 8%;
+  background:linear-gradient(135deg,#eaf3ff,#f8fbff);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:35px;
+  min-height:430px;
+}
+.hero-content {max-width:570px}
+.tag {
+  color:var(--biru);
+  font-weight:bold;
+  font-size:13px;
+}
+h1 {
+  font-size:clamp(36px,6vw,58px);
+  line-height:1.12;
+  margin:18px 0;
+}
+.hero p {
+  color:var(--abu);
+  font-size:17px;
+  line-height:1.7;
+}
+.btn {
+  display:inline-block;
+  padding:15px 24px;
+  border-radius:12px;
+  background:var(--biru);
+  color:white;
+  text-decoration:none;
+  font-weight:bold;
+  margin-top:18px;
+}
+.hero-art {
+  width:270px;height:270px;
+  flex-shrink:0;
+  border-radius:50%;
+  display:grid;place-items:center;
+  background:linear-gradient(145deg,var(--biru),var(--biru2));
+  color:white;font-size:110px;
+}
+section {padding:65px 8%}
+.section-title {
+  text-align:center;
+  font-size:30px;
+  margin:0 0 12px;
+}
+.subtitle {
+  text-align:center;
+  color:var(--abu);
+  margin-bottom:35px;
+}
+.features {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:20px;
+}
+.feature {
+  padding:25px;
+  border:1px solid #e5edf8;
+  border-radius:17px;
+  background:white;
+}
+.feature-icon {
+  width:48px;height:48px;
+  display:grid;place-items:center;
+  background:var(--muda);
+  color:var(--biru);
+  border-radius:13px;
+  font-size:24px;
+}
+.feature h3 {margin-bottom:8px}
+.feature p {color:var(--abu);line-height:1.6;font-size:14px}
+.download {
+  background:var(--biru);
+  color:white;
+  text-align:center;
+  border-radius:22px;
+  padding:45px 20px;
+}
+.download p {color:#e1edff;line-height:1.6}
+.download .btn {background:white;color:var(--biru)}
+footer {
+  padding:30px 8%;
+  background:#f5f8fd;
+  text-align:center;
+  color:var(--abu);
+  font-size:13px;
+}
+@media(max-width:700px) {
+  nav {display:none}
+  .hero {flex-direction:column;text-align:center;padding:55px 7%}
+  .hero-art {width:190px;height:190px;font-size:80px}
+  .features {grid-template-columns:1fr}
+  section {padding:48px 7%}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛍</div>
+    Lapak Bekas
+  </div>
+  <nav>
+    <a href="#fitur">Fitur</a>
+    <a href="#tentang">Tentang</a>
+    <a href="#download">Download</a>
+  </nav>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="hero-content">
+      <div class="tag">MARKETPLACE BARANG BEKAS</div>
+      <h1>Barang Bekas, Kesempatan Baru.</h1>
+      <p>
+        Jual barang yang tidak terpakai dan temukan barang
+        menarik dengan mudah melalui Lapak Bekas.
+        Lebih praktis, lebih hemat, dan lebih bermanfaat.
+      </p>
+      <a class="btn" href="#download">Kenali Aplikasi</a>
+    </div>
+    <div class="hero-art">🛍️</div>
+  </div>
+
+  <section id="tentang">
+    <h2 class="section-title">Tentang Lapak Bekas</h2>
+    <p class="subtitle">
+      Tempat bertemunya penjual dan pembeli barang bekas.
+    </p>
+    <p style="text-align:center;max-width:700px;margin:auto;line-height:1.8;color:#64748b">
+      Lapak Bekas hadir untuk membantu masyarakat menjual,
+      membeli, dan menemukan barang bekas yang masih memiliki
+      nilai guna. Jadikan barang tidak terpakai lebih bermanfaat.
+    </p>
+  </section>
+
+  <section id="fitur" style="background:#f8fbff">
+    <h2 class="section-title">Fitur Lapak Bekas</h2>
+    <p class="subtitle">Dirancang untuk memudahkan aktivitas jual beli.</p>
+
+    <div class="features">
+      <div class="feature">
+        <div class="feature-icon">🔎</div>
+        <h3>Cari Barang</h3>
+        <p>Temukan barang bekas melalui pencarian dan kategori.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">📷</div>
+        <h3>Jual Barang</h3>
+        <p>Pasang barang dengan foto dan informasi produk.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">💬</div>
+        <h3>Chat</h3>
+        <p>Berkomunikasi dengan penjual atau pembeli.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">❤️</div>
+        <h3>Favorit</h3>
+        <p>Simpan barang yang ingin dilihat kembali.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">♻️</div>
+        <h3>Lapak Rongsok</h3>
+        <p>Temukan pilihan untuk barang-barang rongsok.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">👤</div>
+        <h3>Profil Pengguna</h3>
+        <p>Kelola akun dan informasi lapak milikmu.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="download">
+      <h2>Mulai Gunakan Lapak Bekas</h2>
+      <p>
+        Temukan kesempatan baru dari barang bekas.
+        Bergabunglah bersama Lapak Bekas.
+      </p>
+      <a class="btn" href="https://github.com/firmansah362/LAPAK_BEKAS/releases">
+        Download Aplikasi
+      </a>
+      <p style="font-size:12px">Unduhan aplikasi Android melalui GitHub Releases.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  © 2026 Lapak Bekas. Semua hak dilindungi.
+  <br><br>
+  Marketplace barang bekas untuk semua.
+</footer>
+
+</body>
+</html>

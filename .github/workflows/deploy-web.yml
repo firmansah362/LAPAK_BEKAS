@@ -34,6 +34,8 @@ jobs:
         run: |
           mkdir site
           cp -r app/src/main/assets/. site/
+          mkdir -p site/website
+          cp -r website/. site/website/
 
       - name: Unggah file website
         uses: actions/upload-pages-artifact@v3

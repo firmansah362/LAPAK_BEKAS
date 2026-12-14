@@ -366,6 +366,13 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
       <hr>
       <p>Barang yang kamu pasang: <b id="myCount">0</b></p>
       <p>Barang favorit: <b id="favCount">0</b></p>
+      <button class="primary" type="button"
+        onclick="bukaKelolaBarang()">📦 Kelola Barang Saya</button>
+    </div>
+    <div id="kelolaBarangPanel" style="display:none">
+      <div class="section-title"><h3>Kelola Barang Saya</h3></div>
+      <div id="daftarBarangSaya"></div>
+    </div>
     </div>
   </section>
 
@@ -1003,6 +1010,142 @@ function tampilkanDaftarChat() {
   muatDaftarChat();
 }
 
+
+
+async function bukaKelolaBarang() {
+  if (!penggunaAktif) {
+    alert("Silakan masuk ke akun terlebih dahulu.");
+    return;
+  }
+
+  const panel = document.getElementById("kelolaBarangPanel");
+  const daftar = document.getElementById("daftarBarangSaya");
+
+  panel.style.display = "block";
+  daftar.innerHTML = '<div class="panel">Memuat barang kamu...</div>';
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("products")
+      .select("id,name,price,category,condition,location,description")
+      .eq("seller_id", penggunaAktif.id)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    document.getElementById("myCount").textContent = data.length;
+
+    if (!data.length) {
+      daftar.innerHTML = '<div class="panel">Kamu belum memasang barang online.</div>';
+      return;
+    }
+
+    daftar.innerHTML = data.map(item => `
+      <div class="panel">
+        <h3>${escapeHTML(item.name)}</h3>
+        <p class="price">${rupiah(item.price)}</p>
+        <p class="small">${escapeHTML(item.category)} · ${escapeHTML(item.location)}</p>
+        <button class="secondary" type="button"
+          onclick="editBarangSaya('${item.id}')">
+          ✏️ Edit Barang
+        </button>
+        <button class="secondary" type="button"
+          onclick="hapusBarangSaya('${item.id}')">
+          🗑️ Hapus Barang
+        </button>
+      </div>
+    `).join("");
+
+  } catch (error) {
+    console.error(error);
+    daftar.innerHTML =
+      '<div class="panel">Gagal memuat barang: ' +
+      escapeHTML(error.message) + '</div>';
+  }
+}
+
+
+async function editBarangSaya(id) {
+  if (!penggunaAktif) {
+    alert("Silakan masuk terlebih dahulu.");
+    return;
+  }
+
+  const { data, error } = await supabaseClient
+    .from("products")
+    .select("id,name,price,condition,description")
+    .eq("id", id)
+    .eq("seller_id", penggunaAktif.id)
+    .single();
+
+  if (error || !data) {
+    alert("Barang tidak ditemukan atau tidak dapat diakses.");
+    return;
+  }
+
+  const nama = prompt("Nama barang:", data.name);
+  if (nama === null) return;
+
+  const harga = prompt("Harga barang:", data.price);
+  if (harga === null) return;
+
+  const kondisi = prompt("Kondisi barang:", data.condition || "");
+  if (kondisi === null) return;
+
+  const deskripsi = prompt("Deskripsi barang:", data.description || "");
+  if (deskripsi === null) return;
+
+  if (!nama.trim() || !Number.isFinite(Number(harga)) || Number(harga) < 0) {
+    alert("Nama atau harga barang tidak valid.");
+    return;
+  }
+
+  const { error: updateError } = await supabaseClient
+    .from("products")
+    .update({
+      name: nama.trim(),
+      price: Number(harga),
+      condition: kondisi.trim(),
+      description: deskripsi.trim()
+    })
+    .eq("id", id)
+    .eq("seller_id", penggunaAktif.id);
+
+  if (updateError) {
+    alert("Gagal memperbarui barang: " + updateError.message);
+    return;
+  }
+
+  alert("Barang berhasil diperbarui!");
+  await muatBarangOnline();
+  await bukaKelolaBarang();
+}
+
+
+async function hapusBarangSaya(id) {
+  if (!penggunaAktif) {
+    alert("Silakan masuk terlebih dahulu.");
+    return;
+  }
+
+  const yakin = confirm("Yakin ingin menghapus barang ini? Barang yang dihapus tidak dapat dikembalikan.");
+  if (!yakin) return;
+
+  const { error } = await supabaseClient
+    .from("products")
+    .delete()
+    .eq("id", id)
+    .eq("seller_id", penggunaAktif.id);
+
+  if (error) {
+    alert("Gagal menghapus barang: " + error.message);
+    return;
+  }
+
+  alert("Barang berhasil dihapus!");
+  await muatBarangOnline();
+  await bukaKelolaBarang();
+}
 
 function updateProfile() {
   document.getElementById("myCount").textContent=products.filter(p=>p.owner==="Pengguna perangkat ini").length;

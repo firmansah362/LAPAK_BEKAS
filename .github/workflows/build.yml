@@ -25,11 +25,14 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Buat APK
-        run: gradle assembleDebug
+      - name: Buat APK Release
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: gradle assembleRelease
 
       - name: Simpan APK
         uses: actions/upload-artifact@v4
         with:
-          name: Lapak-Bekas-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Lapak-Bekas-Release
+          path: app/build/outputs/apk/release/app-release.apk

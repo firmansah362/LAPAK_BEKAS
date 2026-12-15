@@ -89,20 +89,17 @@ public class MainActivity extends Activity {
 
                     float scale = getResources().getDisplayMetrics().density * web.getScale();
 
-                    int lebarKartu = Math.round(width * scale * 0.85f);
                     int lebarSlot = Math.round(width * scale);
+                    int tinggiSlot = Math.round(height * scale);
 
                     FrameLayout.LayoutParams params =
                             new FrameLayout.LayoutParams(
-                                    lebarKartu,
-                                    Math.round(height * scale)
+                                    lebarSlot,
+                                    tinggiSlot
                             );
 
-                    params.leftMargin = Math.round(x * scale)
-                            + (lebarSlot - lebarKartu) / 2
-                            - Math.round(40 * getResources().getDisplayMetrics().density);
-                    params.topMargin = Math.round(y * scale)
-                            - Math.round(160 * getResources().getDisplayMetrics().density);
+                    params.leftMargin = Math.round(x * scale);
+                    params.topMargin = Math.round(y * scale);
 
                     nativeAdView.setLayoutParams(params);
                     nativeAdView.setVisibility(

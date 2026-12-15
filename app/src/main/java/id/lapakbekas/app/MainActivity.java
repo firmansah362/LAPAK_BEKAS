@@ -162,7 +162,7 @@ public class MainActivity extends Activity {
 
         tataLetak.setOnApplyWindowInsetsListener((view, insets) -> {
             int bawah = insets.getSystemWindowInsetBottom();
-            view.setPadding(0, 0, 0, bawah);
+            view.setPadding(0, 0, 0, bawah + (int) (24 * getResources().getDisplayMetrics().density));
             return insets;
         });
 

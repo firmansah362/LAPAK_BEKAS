@@ -28,6 +28,7 @@ import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.RequestConfiguration;
 import com.google.android.gms.ads.AdLoader;
 import com.google.android.gms.ads.nativead.NativeAd;
+import com.google.android.gms.ads.nativead.MediaView;
 import com.google.android.gms.ads.nativead.NativeAdView;
 
 import android.widget.TextView;
@@ -89,14 +90,18 @@ public class MainActivity extends Activity {
 
                     float scale = getResources().getDisplayMetrics().density * web.getScale();
 
+                    int lebarKartu = Math.round(width * scale * 0.85f);
+                    int lebarSlot = Math.round(width * scale);
+
                     FrameLayout.LayoutParams params =
                             new FrameLayout.LayoutParams(
-                                    Math.round(width * scale),
+                                    lebarKartu,
                                     Math.round(height * scale)
                             );
 
-                    params.leftMargin = Math.round(x * scale);
-                    params.topMargin = Math.round(y * scale);
+                    params.leftMargin = Math.round(x * scale)
+                            + (lebarSlot - lebarKartu) / 2;
+                    params.topMargin = Math.round(y * scale) - Math.round(20 * getResources().getDisplayMetrics().density);
 
                     nativeAdView.setLayoutParams(params);
                     nativeAdView.setVisibility(
@@ -289,11 +294,12 @@ public class MainActivity extends Activity {
         TextView judul = nativeAdView.findViewById(R.id.ad_headline);
         TextView isi = nativeAdView.findViewById(R.id.ad_body);
         ImageView ikon = nativeAdView.findViewById(R.id.ad_icon);
+        MediaView media = nativeAdView.findViewById(R.id.ad_media);
         Button tombol = nativeAdView.findViewById(R.id.ad_call_to_action);
 
         nativeAdView.setHeadlineView(judul);
         nativeAdView.setBodyView(isi);
-        nativeAdView.setIconView(ikon);
+        nativeAdView.setIconView(ikon);\n        nativeAdView.setMediaView(media);
         nativeAdView.setCallToActionView(tombol);
 
         judul.setText(iklan.getHeadline());

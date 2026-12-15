@@ -89,6 +89,11 @@ main { padding:15px; max-width:700px; margin:auto; }
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:12px;
 }
+.native-ad-slot {
+  grid-column:1 / -1;
+  width:100%;
+  min-height:320px;
+}
 .product {
   background:white;
   border-radius:13px;
@@ -541,6 +546,24 @@ function productCard(p) {
   </div>`;
 }
 
+function perbaruiPosisiNativeAd() {
+  const slot = document.getElementById("nativeAdSlot");
+
+  if (!slot || !window.LapakNativeAds) return;
+
+  const rect = slot.getBoundingClientRect();
+
+  window.LapakNativeAds.updatePosition(
+    rect.left,
+    rect.top,
+    rect.width,
+    rect.height
+  );
+}
+
+window.addEventListener("scroll", perbaruiPosisiNativeAd, true);
+window.addEventListener("resize", perbaruiPosisiNativeAd);
+
 function renderProducts() {
   const search=document.getElementById("searchInput").value.toLowerCase();
   let filtered=products.filter(p=>{
@@ -549,9 +572,23 @@ function renderProducts() {
     return matchCategory && matchSearch;
   });
   document.getElementById("productHeading").textContent=selectedCategory==="Semua"?"Barang Terbaru":selectedCategory;
-  document.getElementById("productList").innerHTML=filtered.length
-    ? filtered.slice().reverse().map(productCard).join("")
+
+  const daftar=filtered.slice().reverse();
+  const hasil=[];
+  daftar.forEach((p,index)=>{
+    hasil.push(productCard(p));
+    if(window.LapakNativeAds && daftar.length>4 && index===3){
+      hasil.push('<div id="nativeAdSlot" class="native-ad-slot"></div>');
+    }
+  });
+
+  document.getElementById("productList").innerHTML=daftar.length
+    ? hasil.join("")
     : `<div class="empty">Barang tidak ditemukan.</div>`;
+
+  if(window.LapakNativeAds){
+    perbaruiPosisiNativeAd();
+  }
 }
 
 function toggleFavorite(id) {

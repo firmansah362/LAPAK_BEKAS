@@ -7,6 +7,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebChromeClient;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.JavascriptInterface;
 import android.graphics.Color;
 import android.content.Intent;
 import android.net.Uri;
@@ -15,6 +16,8 @@ import android.widget.LinearLayout;
 import android.widget.Toast;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
 
 import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.AdListener;
@@ -23,16 +26,31 @@ import com.google.android.gms.ads.AdSize;
 import com.google.android.gms.ads.AdView;
 import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.RequestConfiguration;
+import com.google.android.gms.ads.AdLoader;
+import com.google.android.gms.ads.nativead.NativeAd;
+import com.google.android.gms.ads.nativead.NativeAdView;
+import com.google.android.gms.ads.nativead.MediaView;
+
+import android.widget.TextView;
+import android.widget.ImageView;
+import android.widget.Button;
 
 public class MainActivity extends Activity {
 
     private WebView web;
     private AdView adView;
+    private FrameLayout wadahWeb;
+    private NativeAdView nativeAdView;
+    private NativeAd nativeAd;
     private ValueCallback<Uri[]> unggahFileCallback;
+
     private static final int KODE_PILIH_FILE = 1001;
 
     private static final String ID_BANNER_UJI =
             "ca-app-pub-3940256099942544/9214589741";
+
+    private static final String ID_NATIVE_UJI =
+            "ca-app-pub-3940256099942544/2247696110";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -46,6 +64,8 @@ public class MainActivity extends Activity {
         tataLetak.setOrientation(LinearLayout.VERTICAL);
         tataLetak.setBackgroundColor(Color.WHITE);
 
+        wadahWeb = new FrameLayout(this);
+
         web = new WebView(this);
         web.setBackgroundColor(Color.WHITE);
 
@@ -54,6 +74,38 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setDatabaseEnabled(true);
+
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void updatePosition(
+                    float x, float y, float width, float height) {
+
+                runOnUiThread(() -> {
+                    if (nativeAdView == null || wadahWeb == null) return;
+
+                    if (width <= 0 || height <= 0) {
+                        nativeAdView.setVisibility(View.GONE);
+                        return;
+                    }
+
+                    float scale = getResources().getDisplayMetrics().density * web.getScale();
+
+                    FrameLayout.LayoutParams params =
+                            new FrameLayout.LayoutParams(
+                                    Math.round(width * scale),
+                                    Math.round(height * scale)
+                            );
+
+                    params.leftMargin = Math.round(x * scale);
+                    params.topMargin = Math.round(y * scale);
+
+                    nativeAdView.setLayoutParams(params);
+                    nativeAdView.setVisibility(
+                            nativeAd == null ? View.INVISIBLE : View.VISIBLE
+                    );
+                });
+            }
+        }, "LapakNativeAds");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -99,8 +151,16 @@ public class MainActivity extends Activity {
             }
         });
 
-        tataLetak.addView(
+        wadahWeb.addView(
                 web,
+                new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                )
+        );
+
+        tataLetak.addView(
+                wadahWeb,
                 new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         0,
@@ -162,7 +222,11 @@ public class MainActivity extends Activity {
 
         tataLetak.setOnApplyWindowInsetsListener((view, insets) -> {
             int bawah = insets.getSystemWindowInsetBottom();
-            view.setPadding(0, 0, 0, bawah + (int) (24 * getResources().getDisplayMetrics().density));
+            view.setPadding(
+                    0, 0, 0,
+                    bawah + (int) (24 * getResources()
+                            .getDisplayMetrics().density)
+            );
             return insets;
         });
 
@@ -183,7 +247,92 @@ public class MainActivity extends Activity {
         MobileAds.initialize(this, status -> {
             AdRequest permintaan = new AdRequest.Builder().build();
             adView.loadAd(permintaan);
+            muatNativeAd();
         });
+    }
+
+    private void muatNativeAd() {
+        AdLoader pemuat = new AdLoader.Builder(this, ID_NATIVE_UJI)
+                .forNativeAd(iklan -> {
+                    if (isDestroyed()) {
+                        iklan.destroy();
+                        return;
+                    }
+
+                    if (nativeAd != null) {
+                        nativeAd.destroy();
+                    }
+
+                    nativeAd = iklan;
+                    tampilkanNativeAd(iklan);
+                })
+                .withAdListener(new AdListener() {
+                    @Override
+                    public void onAdFailedToLoad(LoadAdError error) {
+                        Log.e(
+                                "LAPAK_NATIVE",
+                                "Native Ads gagal: " + error.getMessage()
+                        );
+                    }
+                })
+                .build();
+
+        pemuat.loadAd(new AdRequest.Builder().build());
+    }
+
+    private void tampilkanNativeAd(NativeAd iklan) {
+        nativeAdView = (NativeAdView) getLayoutInflater().inflate(
+                R.layout.native_ad,
+                wadahWeb,
+                false
+        );
+
+        TextView judul = nativeAdView.findViewById(R.id.ad_headline);
+        TextView isi = nativeAdView.findViewById(R.id.ad_body);
+        ImageView ikon = nativeAdView.findViewById(R.id.ad_icon);
+        Button tombol = nativeAdView.findViewById(R.id.ad_call_to_action);
+        MediaView media = nativeAdView.findViewById(R.id.ad_media);
+
+        nativeAdView.setHeadlineView(judul);
+        nativeAdView.setBodyView(isi);
+        nativeAdView.setIconView(ikon);
+        nativeAdView.setCallToActionView(tombol);
+        nativeAdView.setMediaView(media);
+
+        judul.setText(iklan.getHeadline());
+
+        if (iklan.getBody() != null) {
+            isi.setText(iklan.getBody());
+            isi.setVisibility(View.VISIBLE);
+        } else {
+            isi.setVisibility(View.GONE);
+        }
+
+        if (iklan.getIcon() != null) {
+            ikon.setImageDrawable(iklan.getIcon().getDrawable());
+            ikon.setVisibility(View.VISIBLE);
+        } else {
+            ikon.setVisibility(View.GONE);
+        }
+
+        if (iklan.getCallToAction() != null) {
+            tombol.setText(iklan.getCallToAction());
+            tombol.setVisibility(View.VISIBLE);
+        } else {
+            tombol.setVisibility(View.GONE);
+        }
+
+        nativeAdView.setNativeAd(iklan);
+        nativeAdView.setVisibility(View.INVISIBLE);
+
+        wadahWeb.addView(nativeAdView);
+
+        web.postDelayed(() -> {
+            web.evaluateJavascript(
+                    "if (typeof perbaruiPosisiNativeAd === 'function') perbaruiPosisiNativeAd();",
+                    null
+            );
+        }, 300);
     }
 
     @Override
@@ -204,6 +353,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (web != null) web.destroy();
         if (adView != null) adView.destroy();
+        if (nativeAd != null) nativeAd.destroy();
         super.onDestroy();
     }
 

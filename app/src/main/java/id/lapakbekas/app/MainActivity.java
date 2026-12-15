@@ -160,6 +160,14 @@ public class MainActivity extends Activity {
 
         setContentView(tataLetak);
 
+        tataLetak.setOnApplyWindowInsetsListener((view, insets) -> {
+            int bawah = insets.getSystemWindowInsetBottom();
+            view.setPadding(0, 0, 0, bawah);
+            return insets;
+        });
+
+        tataLetak.requestApplyInsets();
+
         web.clearCache(true);
         web.loadUrl("https://firmansah362.github.io/LAPAK_BEKAS/");
 

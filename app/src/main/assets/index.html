@@ -22,9 +22,11 @@ body {
   padding-bottom:78px;
 }
 header {
-  background:var(--green);
+  background:
+    linear-gradient(rgba(18,83,164,.35), rgba(18,83,164,.55)),
+    url('header-batik.png') center center / cover no-repeat;
   color:white;
-  padding:19px 16px 17px;
+  padding:24px 16px 22px;
 }
 .brand { font-size:23px; font-weight:bold; }
 .slogan { font-size:12px; margin-top:4px; opacity:.9; }
@@ -291,8 +293,6 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
 
 
 <header>
-  <div class="brand">♻️ Lapak Bekas</div>
-  <div class="slogan">Barang Bekas, Kesempatan Baru.</div>
   <div class="search">
     <input id="searchInput" placeholder="Cari barang bekas..." oninput="renderProducts()">
     <button onclick="renderProducts()">Cari</button>

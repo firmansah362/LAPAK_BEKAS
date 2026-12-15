@@ -9,6 +9,10 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="false">
 
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-2109739256517210~9863946831"/>
+
         <activity
             android:name=".MainActivity"
             android:exported="true">

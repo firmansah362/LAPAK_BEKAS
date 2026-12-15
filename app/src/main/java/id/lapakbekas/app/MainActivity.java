@@ -11,16 +11,36 @@ import android.graphics.Color;
 import android.content.Intent;
 import android.net.Uri;
 import android.webkit.ValueCallback;
+import android.widget.LinearLayout;
+import android.view.Gravity;
+
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.AdSize;
+import com.google.android.gms.ads.AdView;
+import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.RequestConfiguration;
 
 public class MainActivity extends Activity {
 
     private WebView web;
+    private AdView adView;
     private ValueCallback<Uri[]> unggahFileCallback;
     private static final int KODE_PILIH_FILE = 1001;
+
+    private static final String ID_BANNER_UJI =
+            "ca-app-pub-3940256099942544/9214589741";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        getWindow().setStatusBarColor(Color.rgb(23, 105, 210));
+        getWindow().setNavigationBarColor(Color.rgb(18, 83, 164));
+        getWindow().getDecorView().setSystemUiVisibility(0);
+
+        LinearLayout tataLetak = new LinearLayout(this);
+        tataLetak.setOrientation(LinearLayout.VERTICAL);
+        tataLetak.setBackgroundColor(Color.WHITE);
 
         web = new WebView(this);
         web.setBackgroundColor(Color.WHITE);
@@ -63,10 +83,7 @@ public class MainActivity extends Activity {
                             "Pilih foto barang"
                     );
 
-                    startActivityForResult(
-                            chooser,
-                            KODE_PILIH_FILE
-                    );
+                    startActivityForResult(chooser, KODE_PILIH_FILE);
 
                 } catch (Exception e) {
                     unggahFileCallback = null;
@@ -78,10 +95,78 @@ public class MainActivity extends Activity {
             }
         });
 
-        setContentView(web);
+        tataLetak.addView(
+                web,
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        0,
+                        1
+                )
+        );
+
+        adView = new AdView(this);
+        adView.setAdUnitId(ID_BANNER_UJI);
+        adView.setAdSize(AdSize.BANNER);
+
+        LinearLayout wadahIklan = new LinearLayout(this);
+        wadahIklan.setGravity(Gravity.CENTER);
+        wadahIklan.setBackgroundColor(Color.WHITE);
+
+        wadahIklan.addView(
+                adView,
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+        );
+
+        tataLetak.addView(
+                wadahIklan,
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+        );
+
+        setContentView(tataLetak);
 
         web.clearCache(true);
         web.loadUrl("https://firmansah362.github.io/LAPAK_BEKAS/");
+
+        RequestConfiguration konfigurasi =
+                new RequestConfiguration.Builder()
+                        .setMaxAdContentRating(
+                                RequestConfiguration.MAX_AD_CONTENT_RATING_G
+                        )
+                        .build();
+
+        MobileAds.setRequestConfiguration(konfigurasi);
+
+        MobileAds.initialize(this, status -> {
+            AdRequest permintaan = new AdRequest.Builder().build();
+            adView.loadAd(permintaan);
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.onResume();
+        if (adView != null) adView.resume();
+    }
+
+    @Override
+    protected void onPause() {
+        if (web != null) web.onPause();
+        if (adView != null) adView.pause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) web.destroy();
+        if (adView != null) adView.destroy();
+        super.onDestroy();
     }
 
     @Override
@@ -93,10 +178,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
 
         if (requestCode == KODE_PILIH_FILE) {
-
-            if (unggahFileCallback == null) {
-                return;
-            }
+            if (unggahFileCallback == null) return;
 
             Uri[] hasil = null;
 

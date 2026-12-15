@@ -35,3 +35,7 @@ android {
         versionName '1.0'
     }
 }
+
+dependencies {
+    implementation "com.google.android.gms:play-services-ads:24.9.0"
+}

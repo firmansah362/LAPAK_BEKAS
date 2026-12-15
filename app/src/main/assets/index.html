@@ -433,11 +433,33 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
       <p>Barang favorit: <b id="favCount">0</b></p>
       <button class="primary" type="button"
         onclick="bukaKelolaBarang()">📦 Kelola Barang Saya</button>
+      <button class="secondary" type="button"
+        style="width:100%;margin-top:10px"
+        onclick="showPage('settingsPage')">⚙️ Pengaturan</button>
     </div>
     <div id="kelolaBarangPanel" style="display:none">
       <div class="section-title"><h3>Kelola Barang Saya</h3></div>
       <div id="daftarBarangSaya"></div>
     </div>
+    </div>
+  </section>
+
+  <section id="settingsPage" class="page">
+    <button class="secondary back" onclick="showPage('profilePage')">← Kembali</button>
+    <div class="section-title"><h3>⚙️ Pengaturan</h3></div>
+    <div class="panel">
+      <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
+        onclick="alert('Halaman Donasi akan segera tersedia.')">❤️ Donasi</button>
+      <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
+        onclick="alert('Informasi kontak akan segera tersedia.')">📩 Hubungi Kami</button>
+      <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
+        onclick="alert('Pengaturan notifikasi akan segera tersedia.')">🔔 Notifikasi</button>
+      <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
+        onclick="alert('Informasi privasi dan keamanan akan segera tersedia.')">🔒 Privasi dan Keamanan</button>
+      <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
+        onclick="alert('Syarat dan ketentuan akan segera tersedia.')">📋 Syarat dan Ketentuan</button>
+      <button class="secondary" type="button" style="width:100%"
+        onclick="alert('Lapak Bekas')">ℹ️ Tentang Aplikasi</button>
     </div>
   </section>
 

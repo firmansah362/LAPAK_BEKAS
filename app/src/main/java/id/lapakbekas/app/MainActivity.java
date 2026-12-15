@@ -12,9 +12,13 @@ import android.content.Intent;
 import android.net.Uri;
 import android.webkit.ValueCallback;
 import android.widget.LinearLayout;
+import android.widget.Toast;
+import android.util.Log;
 import android.view.Gravity;
 
 import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.AdListener;
+import com.google.android.gms.ads.LoadAdError;
 import com.google.android.gms.ads.AdSize;
 import com.google.android.gms.ads.AdView;
 import com.google.android.gms.ads.MobileAds;
@@ -107,6 +111,32 @@ public class MainActivity extends Activity {
         adView = new AdView(this);
         adView.setAdUnitId(ID_BANNER_UJI);
         adView.setAdSize(AdSize.BANNER);
+
+        adView.setAdListener(new AdListener() {
+            @Override
+            public void onAdLoaded() {
+                Toast.makeText(
+                        MainActivity.this,
+                        "Iklan demo berhasil dimuat!",
+                        Toast.LENGTH_LONG
+                ).show();
+                Log.d("LAPAK_ADS", "Iklan berhasil dimuat");
+            }
+
+            @Override
+            public void onAdFailedToLoad(LoadAdError error) {
+                String pesan = "Iklan gagal: kode "
+                        + error.getCode() + " - " + error.getMessage();
+
+                Toast.makeText(
+                        MainActivity.this,
+                        pesan,
+                        Toast.LENGTH_LONG
+                ).show();
+
+                Log.e("LAPAK_ADS", pesan);
+            }
+        });
 
         LinearLayout wadahIklan = new LinearLayout(this);
         wadahIklan.setGravity(Gravity.CENTER);

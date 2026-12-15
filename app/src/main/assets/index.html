@@ -453,13 +453,22 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
       <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
         onclick="showPage('contactPage')">📩 Hubungi Kami</button>
       <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
-        onclick="alert('Pengaturan notifikasi akan segera tersedia.')">🔔 Notifikasi</button>
+        onclick="showPage('notificationPage')">🔔 Notifikasi</button>
       <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
         onclick="alert('Informasi privasi dan keamanan akan segera tersedia.')">🔒 Privasi dan Keamanan</button>
       <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
         onclick="alert('Syarat dan ketentuan akan segera tersedia.')">📋 Syarat dan Ketentuan</button>
       <button class="secondary" type="button" style="width:100%"
         onclick="showPage('aboutPage')">ℹ️ Tentang Aplikasi</button>
+    </div>
+  </section>
+
+
+  <section id="notificationPage" class="page">
+    <button class="secondary back" onclick="showPage('settingsPage')">← Kembali</button>
+    <div class="section-title"><h3>🔔 Notifikasi</h3></div>
+    <div id="notificationList">
+      <div class="panel">Memuat notifikasi...</div>
     </div>
   </section>
 
@@ -563,7 +572,67 @@ function showPage(id,button) {
   }
   if(id==="favoritePage") renderFavorites();
   if(id==="profilePage") updateProfile();
+  if(id==="notificationPage") muatNotifikasi();
 }
+
+async function muatNotifikasi() {
+  const box = document.getElementById("notificationList");
+
+  if (!penggunaAktif) {
+    box.innerHTML = '<div class="panel">Silakan masuk ke akun untuk melihat notifikasi.</div>';
+    return;
+  }
+
+  box.innerHTML = '<div class="panel">Memuat notifikasi...</div>';
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("notifications")
+      .select("id,title,message,type,is_read,created_at")
+      .eq("user_id", penggunaAktif.id)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      box.innerHTML = '<div class="panel" style="text-align:center;padding:25px">🔔<h3>Belum Ada Notifikasi</h3><p class="small">Notifikasi baru akan muncul di sini.</p></div>';
+      return;
+    }
+
+    box.innerHTML = data.map(n => `
+      <div class="panel" style="margin-bottom:10px;${n.is_read ? 'opacity:.7' : 'border-left:4px solid #1769c2'}">
+        <div style="display:flex;justify-content:space-between;gap:10px">
+          <strong>${escapeHTML(n.title)}</strong>
+          ${n.is_read ? '' : '<span style="color:#1769c2;font-size:12px">Baru</span>'}
+        </div>
+        <p>${escapeHTML(n.message)}</p>
+        <p class="small">${new Date(n.created_at).toLocaleString("id-ID")}</p>
+        ${n.is_read ? '' : `<button class="secondary" type="button" onclick="tandaiNotifikasiDibaca('${n.id}')">Tandai sudah dibaca</button>`}
+      </div>
+    `).join("");
+  } catch (error) {
+    box.innerHTML = '<div class="panel">Gagal memuat notifikasi: ' + escapeHTML(error.message) + '</div>';
+  }
+}
+
+async function tandaiNotifikasiDibaca(id) {
+  if (!penggunaAktif) return;
+
+  try {
+    const { error } = await supabaseClient
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("id", id)
+      .eq("user_id", penggunaAktif.id);
+
+    if (error) throw error;
+
+    await muatNotifikasi();
+  } catch (error) {
+    alert("Gagal memperbarui notifikasi: " + error.message);
+  }
+}
+
 
 function renderCategories() {
   const box=document.getElementById("categories");

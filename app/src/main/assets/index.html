@@ -451,7 +451,7 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
       <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
         onclick="alert('Halaman Donasi akan segera tersedia.')">❤️ Donasi</button>
       <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
-        onclick="alert('Informasi kontak akan segera tersedia.')">📩 Hubungi Kami</button>
+        onclick="showPage('contactPage')">📩 Hubungi Kami</button>
       <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
         onclick="alert('Pengaturan notifikasi akan segera tersedia.')">🔔 Notifikasi</button>
       <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
@@ -460,6 +460,23 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
         onclick="alert('Syarat dan ketentuan akan segera tersedia.')">📋 Syarat dan Ketentuan</button>
       <button class="secondary" type="button" style="width:100%"
         onclick="alert('Lapak Bekas')">ℹ️ Tentang Aplikasi</button>
+    </div>
+  </section>
+
+
+  <section id="contactPage" class="page">
+    <button class="secondary back" onclick="showPage('settingsPage')">← Kembali</button>
+    <div class="section-title"><h3>📩 Hubungi Kami</h3></div>
+    <div class="panel">
+      <h3>Butuh Bantuan?</h3>
+      <p>Hubungi tim Lapak Bekas jika kamu memiliki pertanyaan, kendala, atau masukan mengenai aplikasi.</p>
+      <div style="margin:18px 0">
+        <strong>WhatsApp Admin</strong>
+        <p>+62 882-1053-7603</p>
+      </div>
+      <a class="primary" style="display:block;text-align:center;text-decoration:none"
+         href="https://wa.me/6288210537603?text=Halo%20Admin%20Lapak%20Bekas%2C%20saya%20ingin%20bertanya%20mengenai%20aplikasi%20Lapak%20Bekas."
+         target="_blank" rel="noopener">💬 Hubungi via WhatsApp</a>
     </div>
   </section>
 

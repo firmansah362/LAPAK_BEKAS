@@ -639,8 +639,12 @@ function perbaruiTampilanAkun() {
   const title = document.getElementById("accountTitle");
 
   if (penggunaAktif) {
-    title.textContent = "Akun Saya";
-    status.textContent = "Masuk sebagai: " + penggunaAktif.email;
+    const metadata = penggunaAktif.user_metadata || {};
+    const nama = metadata.display_name || metadata.full_name || metadata.name ||
+      (penggunaAktif.email ? penggunaAktif.email.split("@")[0] : "Pengguna");
+
+    title.textContent = "Halo, " + nama + "!";
+    status.textContent = "Selamat datang di Lapak Bekas.";
     form.style.display = "none";
     actions.style.display = "block";
   } else {
@@ -1349,7 +1353,7 @@ window.addEventListener("load", async () => {
   const berhasil = await tesKoneksiSupabase();
 
   if (berhasil) {
-    alert("Supabase berhasil terhubung!");
+
     try {
       await muatBarangOnline();
     } catch (error) {

@@ -29,7 +29,6 @@ import com.google.android.gms.ads.RequestConfiguration;
 import com.google.android.gms.ads.AdLoader;
 import com.google.android.gms.ads.nativead.NativeAd;
 import com.google.android.gms.ads.nativead.NativeAdView;
-import com.google.android.gms.ads.nativead.MediaView;
 
 import android.widget.TextView;
 import android.widget.ImageView;
@@ -291,13 +290,11 @@ public class MainActivity extends Activity {
         TextView isi = nativeAdView.findViewById(R.id.ad_body);
         ImageView ikon = nativeAdView.findViewById(R.id.ad_icon);
         Button tombol = nativeAdView.findViewById(R.id.ad_call_to_action);
-        MediaView media = nativeAdView.findViewById(R.id.ad_media);
 
         nativeAdView.setHeadlineView(judul);
         nativeAdView.setBodyView(isi);
         nativeAdView.setIconView(ikon);
         nativeAdView.setCallToActionView(tombol);
-        nativeAdView.setMediaView(media);
 
         judul.setText(iklan.getHeadline());
 

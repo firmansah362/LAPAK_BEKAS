@@ -99,8 +99,10 @@ public class MainActivity extends Activity {
                             );
 
                     params.leftMargin = Math.round(x * scale)
-                            + (lebarSlot - lebarKartu) / 2;
-                    params.topMargin = Math.round(y * scale) - Math.round(20 * getResources().getDisplayMetrics().density);
+                            + (lebarSlot - lebarKartu) / 2
+                            - Math.round(40 * getResources().getDisplayMetrics().density);
+                    params.topMargin = Math.round(y * scale)
+                            - Math.round(160 * getResources().getDisplayMetrics().density);
 
                     nativeAdView.setLayoutParams(params);
                     nativeAdView.setVisibility(

@@ -797,6 +797,72 @@ function escapeHTML(value) {
 
 
 let penggunaAktif = null;
+let channelNotifikasi = null;
+
+function tampilkanPopupNotifikasi(n) {
+  let popup = document.getElementById("toastNotifikasi");
+
+  if (!popup) {
+    popup = document.createElement("div");
+    popup.id = "toastNotifikasi";
+    popup.style.cssText = `
+      position:fixed;
+      top:15px;
+      left:15px;
+      right:15px;
+      z-index:99999;
+      background:#1769c2;
+      color:white;
+      padding:15px;
+      border-radius:12px;
+      box-shadow:0 4px 15px rgba(0,0,0,.25);
+      display:none;
+    `;
+    document.body.appendChild(popup);
+  }
+
+  popup.innerHTML = `
+    <strong>${escapeHTML(n.title || "Notifikasi Baru")}</strong>
+    <div style="margin-top:5px">${escapeHTML(n.message || "")}</div>
+  `;
+
+  popup.style.display = "block";
+
+  clearTimeout(popup.timerNotifikasi);
+  popup.timerNotifikasi = setTimeout(() => {
+    popup.style.display = "none";
+  }, 5000);
+}
+
+function pasangRealtimeNotifikasi(userId) {
+  if (channelNotifikasi) {
+    supabaseClient.removeChannel(channelNotifikasi);
+    channelNotifikasi = null;
+  }
+
+  if (!userId) return;
+
+  channelNotifikasi = supabaseClient
+    .channel("notifikasi-" + userId)
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "notifications",
+        filter: "user_id=eq." + userId
+      },
+      payload => {
+        tampilkanPopupNotifikasi(payload.new);
+
+        const halaman = document.getElementById("notificationPage");
+        if (halaman && halaman.classList.contains("active")) {
+          muatNotifikasi();
+        }
+      }
+    )
+    .subscribe();
+}
 
 function perbaruiTampilanAkun() {
   const status = document.getElementById("accountStatus");
@@ -895,10 +961,12 @@ async function siapkanAuth() {
 
     penggunaAktif = data.session ? data.session.user : null;
     perbaruiTampilanAkun();
+    pasangRealtimeNotifikasi(penggunaAktif ? penggunaAktif.id : null);
 
     supabaseClient.auth.onAuthStateChange((_event, session) => {
       penggunaAktif = session ? session.user : null;
       perbaruiTampilanAkun();
+      pasangRealtimeNotifikasi(penggunaAktif ? penggunaAktif.id : null);
     });
   } catch (error) {
     document.getElementById("accountStatus").textContent =

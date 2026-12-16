@@ -18,16 +18,24 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
 
     @Override
     public void onMessageReceived(RemoteMessage pesan) {
-        String judul = "Lapak Bekas";
-        String isi = "Kamu menerima pesan baru.";
+        String judul = pesan.getData().get("title");
+        String isi = pesan.getData().get("body");
 
         if (pesan.getNotification() != null) {
-            if (pesan.getNotification().getTitle() != null) {
+            if (judul == null) {
                 judul = pesan.getNotification().getTitle();
             }
-            if (pesan.getNotification().getBody() != null) {
+            if (isi == null) {
                 isi = pesan.getNotification().getBody();
             }
+        }
+
+        if (judul == null || judul.isEmpty()) {
+            judul = "Lapak Bekas";
+        }
+
+        if (isi == null || isi.isEmpty()) {
+            isi = "Kamu menerima pesan baru.";
         }
 
         tampilkanNotifikasi(judul, isi);

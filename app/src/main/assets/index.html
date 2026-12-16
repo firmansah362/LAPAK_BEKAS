@@ -1092,9 +1092,9 @@ async function daftarAkun() {
     if (data.session) {
       penggunaAktif = data.user;
       perbaruiTampilanAkun();
-      alert("Pendaftaran berhasil. Akun kamu sudah masuk.");
+      tampilkanPopupNotifikasi({title:"Pendaftaran Berhasil",message:"Akun kamu sudah masuk."});
     } else {
-      alert("Pendaftaran berhasil. Periksa email untuk konfirmasi, lalu masuk menggunakan akun kamu.");
+      tampilkanPopupNotifikasi({title:"Pendaftaran Berhasil",message:"Periksa email untuk konfirmasi, lalu masuk menggunakan akun kamu."});
     }
   } catch (error) {
     alert("Pendaftaran gagal: " + error.message);
@@ -1120,7 +1120,7 @@ async function masukAkun() {
 
     penggunaAktif = data.user;
     perbaruiTampilanAkun();
-    alert("Berhasil masuk ke Lapak Bekas.");
+    tampilkanPopupNotifikasi({title:"Berhasil Masuk",message:"Selamat datang di Lapak Bekas."});
   } catch (error) {
     alert("Gagal masuk: " + error.message);
   }
@@ -1133,7 +1133,7 @@ async function keluarAkun() {
 
     penggunaAktif = null;
     perbaruiTampilanAkun();
-    alert("Kamu sudah keluar dari akun.");
+    tampilkanPopupNotifikasi({title:"Berhasil Keluar",message:"Kamu sudah keluar dari akun."});
   } catch (error) {
     alert("Gagal keluar: " + error.message);
   }

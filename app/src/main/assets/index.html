@@ -992,7 +992,7 @@ function tampilkanPopupNotifikasi(n) {
     popup.id = "toastNotifikasi";
     popup.style.cssText = `
       position:fixed;
-      top:15px;
+      top:45px;
       left:15px;
       right:15px;
       z-index:99999;
@@ -1018,6 +1018,26 @@ function tampilkanPopupNotifikasi(n) {
     popup.style.display = "none";
   }, 5000);
 }
+
+
+// POPUP PENGGANTI ALERT BROWSER
+window.alert = function(pesan) {
+  const teks = String(pesan ?? "");
+  let judul = "Informasi";
+
+  if (/gagal|tidak dapat|belum berhasil|error/i.test(teks)) {
+    judul = "Terjadi Kesalahan";
+  } else if (/berhasil|sudah keluar|sudah masuk/i.test(teks)) {
+    judul = "Berhasil";
+  } else if (/silakan|masukkan|periksa|format|ukuran|tidak valid|belum tersedia/i.test(teks)) {
+    judul = "Perhatian";
+  }
+
+  tampilkanPopupNotifikasi({
+    title: judul,
+    message: teks
+  });
+};
 
 function pasangRealtimeNotifikasi(userId) {
   if (channelNotifikasi) {
@@ -1106,7 +1126,7 @@ async function masukAkun() {
   const password = document.getElementById("authPassword").value;
 
   if (!email || !password) {
-    alert("Masukkan email dan kata sandi terlebih dahulu.");
+    tampilkanPopupNotifikasi({title:"Data Belum Lengkap",message:"Masukkan email dan kata sandi terlebih dahulu."});
     return;
   }
 
@@ -1364,7 +1384,7 @@ let percakapanAktif = null;
 
 async function bukaDaftarChat(button) {
   if (!penggunaAktif) {
-    alert("Silakan masuk ke akun terlebih dahulu untuk menggunakan Chat.");
+    tampilkanPopupNotifikasi({title:"Silakan Masuk",message:"Masuk ke akun terlebih dahulu untuk menggunakan Chat."});
     showPage("profilePage");
     return;
   }

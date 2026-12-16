@@ -433,6 +433,50 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
       <p>Barang favorit: <b id="favCount">0</b></p>
       <button class="primary" type="button"
         onclick="bukaKelolaBarang()">📦 Kelola Barang Saya</button>
+
+      <hr>
+      <div id="storeSection">
+        <h3>🏪 Toko Saya</h3>
+        <div id="storeStatus" class="small">
+          Kamu belum memiliki toko.
+        </div>
+
+        <button id="storeActionButton" class="primary"
+          type="button" style="width:100%;margin-top:10px"
+          onclick="bukaFormToko()">
+          🏪 Buat Toko
+        </button>
+
+        <div id="storeForm" style="display:none;margin-top:15px">
+          <label>Nama Toko</label>
+          <input id="storeName" type="text" maxlength="60"
+            placeholder="Masukkan nama toko">
+
+          <label>Deskripsi Toko</label>
+          <textarea id="storeDescription" maxlength="500"
+            placeholder="Ceritakan toko kamu..."></textarea>
+
+          <label>Foto Profil Toko</label>
+          <input id="storePhoto" type="file"
+            accept="image/*">
+
+          <img id="storePhotoPreview"
+            style="display:none;width:100px;height:100px;
+            object-fit:cover;border-radius:50%;margin-top:10px">
+
+          <button class="primary" type="button"
+            style="width:100%;margin-top:15px"
+            onclick="simpanToko()">
+            Simpan Toko
+          </button>
+
+          <button class="secondary" type="button"
+            style="width:100%;margin-top:8px"
+            onclick="tutupFormToko()">
+            Batal
+          </button>
+        </div>
+      </div>
       <button class="secondary" type="button"
         style="width:100%;margin-top:10px"
         onclick="showPage('settingsPage')">⚙️ Pengaturan</button>
@@ -1089,6 +1133,10 @@ function perbaruiTampilanAkun() {
     status.textContent = "Silakan daftar atau masuk untuk menggunakan akun.";
     form.style.display = "block";
     actions.style.display = "none";
+  }
+
+  if (document.getElementById("storeStatus")) {
+    muatTokoSaya();
   }
 }
 
@@ -1772,9 +1820,198 @@ async function hapusBarangSaya(id) {
   await bukaKelolaBarang();
 }
 
+
+let tokoSaya = null;
+
+async function muatTokoSaya() {
+  const status = document.getElementById("storeStatus");
+  const tombol = document.getElementById("storeActionButton");
+
+  if (!penggunaAktif) {
+    tokoSaya = null;
+    status.textContent = "Silakan masuk untuk membuat toko.";
+    tombol.textContent = "🏪 Buat Toko";
+    tombol.disabled = true;
+    return;
+  }
+
+  tombol.disabled = true;
+  status.textContent = "Memeriksa toko...";
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("stores")
+      .select("id,seller_id,store_name,description,photo_url")
+      .eq("seller_id", penggunaAktif.id)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    tokoSaya = data;
+
+    if (tokoSaya) {
+      status.innerHTML =
+        "<b>" + escapeHTML(tokoSaya.store_name) + "</b><br>" +
+        escapeHTML(tokoSaya.description || "Belum ada deskripsi toko.");
+
+      tombol.textContent = "🏪 Kelola Toko Saya";
+      document.getElementById("storeName").value = tokoSaya.store_name;
+      document.getElementById("storeDescription").value =
+        tokoSaya.description || "";
+
+      const preview = document.getElementById("storePhotoPreview");
+
+      if (tokoSaya.photo_url) {
+        preview.src = tokoSaya.photo_url;
+        preview.style.display = "block";
+      } else {
+        preview.style.display = "none";
+      }
+    } else {
+      status.textContent = "Kamu belum memiliki toko.";
+      tombol.textContent = "🏪 Buat Toko";
+    }
+  } catch (error) {
+    console.error("Gagal memuat toko:", error);
+    status.textContent = "Gagal memuat toko: " + error.message;
+  }
+
+  tombol.disabled = false;
+}
+
+function bukaFormToko() {
+  if (!penggunaAktif) {
+    alert("Silakan masuk ke akun terlebih dahulu.");
+    return;
+  }
+
+  document.getElementById("storeForm").style.display = "block";
+  document.getElementById("storeName").focus();
+}
+
+function tutupFormToko() {
+  document.getElementById("storeForm").style.display = "none";
+}
+
+document.getElementById("storePhoto").addEventListener("change", function() {
+  const file = this.files[0];
+  const preview = document.getElementById("storePhotoPreview");
+
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    alert("Pilih file gambar yang valid.");
+    this.value = "";
+    return;
+  }
+
+  preview.src = URL.createObjectURL(file);
+  preview.style.display = "block";
+});
+
+async function simpanToko() {
+  if (!penggunaAktif) {
+    alert("Silakan masuk ke akun terlebih dahulu.");
+    return;
+  }
+
+  const nama = document.getElementById("storeName").value.trim();
+  const deskripsi = document.getElementById("storeDescription").value.trim();
+  const fileFoto = document.getElementById("storePhoto").files[0];
+  const tombol = document.querySelector("#storeForm button.primary");
+
+  if (!nama) {
+    alert("Nama toko wajib diisi.");
+    return;
+  }
+
+  if (fileFoto && !fileFoto.type.startsWith("image/")) {
+    alert("File foto harus berupa gambar.");
+    return;
+  }
+
+  if (fileFoto && fileFoto.size > 3 * 1024 * 1024) {
+    alert("Ukuran foto maksimal 3 MB.");
+    return;
+  }
+
+  tombol.disabled = true;
+  tombol.textContent = "Menyimpan toko...";
+
+  try {
+    let fotoUrl = tokoSaya ? tokoSaya.photo_url : null;
+
+    if (fileFoto) {
+      const ekstensi = fileFoto.name.includes(".")
+        ? fileFoto.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g, "")
+        : "jpg";
+
+      const namaFile = Date.now() + "-" +
+        Math.random().toString(36).slice(2) + "." + (ekstensi || "jpg");
+
+      const pathFoto = penggunaAktif.id + "/" + namaFile;
+
+      tombol.textContent = "Mengunggah foto...";
+
+      const { error: uploadError } = await supabaseClient
+        .storage
+        .from("store-photos")
+        .upload(pathFoto, fileFoto, {
+          contentType: fileFoto.type,
+          upsert: false
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabaseClient
+        .storage
+        .from("store-photos")
+        .getPublicUrl(pathFoto);
+
+      fotoUrl = urlData.publicUrl;
+    }
+
+    tombol.textContent = "Menyimpan data toko...";
+
+    const { data, error } = await supabaseClient
+      .from("stores")
+      .upsert({
+        seller_id: penggunaAktif.id,
+        store_name: nama,
+        description: deskripsi,
+        photo_url: fotoUrl,
+        updated_at: new Date().toISOString()
+      }, {
+        onConflict: "seller_id"
+      })
+      .select("id,seller_id,store_name,description,photo_url")
+      .single();
+
+    if (error) throw error;
+
+    tokoSaya = data;
+
+    document.getElementById("storePhoto").value = "";
+    document.getElementById("storePhotoPreview").style.display =
+      fotoUrl ? "block" : "none";
+
+    await muatTokoSaya();
+    tutupFormToko();
+
+    alert("Toko berhasil disimpan!");
+  } catch (error) {
+    console.error("Gagal menyimpan toko:", error);
+    alert("Gagal menyimpan toko: " + error.message);
+  } finally {
+    tombol.disabled = false;
+    tombol.textContent = "Simpan Toko";
+  }
+}
+
 function updateProfile() {
   document.getElementById("myCount").textContent=products.filter(p=>p.owner==="Pengguna perangkat ini").length;
   document.getElementById("favCount").textContent=favorites.length;
+  muatTokoSaya();
 }
 
 renderCategories();

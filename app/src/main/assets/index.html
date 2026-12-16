@@ -449,7 +449,7 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
     <div class="section-title"><h3>⚙️ Pengaturan</h3></div>
     <div class="panel">
       <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
-        onclick="alert('Halaman Donasi akan segera tersedia.')">❤️ Donasi</button>
+        onclick="showPage('donationPage')">❤️ Donasi</button>
       <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
         onclick="showPage('contactPage')">📩 Hubungi Kami</button>
       <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
@@ -463,6 +463,18 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
     </div>
   </section>
 
+
+  <section id="donationPage" class="page">
+    <button class="secondary back" onclick="showPage('settingsPage')">← Kembali</button>
+    <div class="section-title"><h3>❤️ Dukung Lapak Bekas</h3></div>
+    <div class="panel" style="text-align:center">
+      <p>Jika aplikasi Lapak Bekas bermanfaat, kamu bisa mendukung pengembangannya melalui donasi QRIS.</p>
+      <img src="qris-donasi.jpeg" alt="QRIS Donasi Lapak Bekas"
+           style="display:block;width:100%;max-width:340px;height:auto;margin:20px auto;border-radius:12px">
+      <p><strong>Terima kasih atas dukunganmu!</strong></p>
+      <p>Setiap dukungan sangat berarti untuk pengembangan Lapak Bekas.</p>
+    </div>
+  </section>
 
   <section id="notificationPage" class="page">
     <button class="secondary back" onclick="showPage('settingsPage')">← Kembali</button>

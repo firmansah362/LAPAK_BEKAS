@@ -457,7 +457,7 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
       <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
         onclick="alert('Informasi privasi dan keamanan akan segera tersedia.')">🔒 Privasi dan Keamanan</button>
       <button class="secondary" type="button" style="width:100%;margin-bottom:10px"
-        onclick="alert('Syarat dan ketentuan akan segera tersedia.')">📋 Syarat dan Ketentuan</button>
+        onclick="showPage('termsPage')">📋 Syarat dan Ketentuan</button>
       <button class="secondary" type="button" style="width:100%"
         onclick="showPage('aboutPage')">ℹ️ Tentang Aplikasi</button>
     </div>
@@ -473,6 +473,91 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
            style="display:block;width:100%;max-width:340px;height:auto;margin:20px auto;border-radius:12px">
       <p><strong>Terima kasih atas dukunganmu!</strong></p>
       <p>Setiap dukungan sangat berarti untuk pengembangan Lapak Bekas.</p>
+    </div>
+  </section>
+
+  <section id="termsPage" class="page">
+    <button class="secondary back" onclick="showPage('settingsPage')">← Kembali</button>
+    <div class="section-title"><h3>📋 Syarat dan Ketentuan</h3></div>
+
+    <div class="panel">
+      <p><strong>Terakhir diperbarui: 16 Desember 2026</strong></p>
+
+      <p>Selamat datang di Lapak Bekas. Dengan mendaftar, mengakses, atau menggunakan aplikasi Lapak Bekas, kamu menyatakan telah membaca dan memahami syarat dan ketentuan ini.</p>
+
+      <h4>1. Tentang Lapak Bekas</h4>
+      <p>Lapak Bekas adalah platform yang dikembangkan oleh Nusapixsel Studio untuk mempertemukan pengguna yang ingin menjual dan membeli barang bekas. Aplikasi menyediakan fasilitas untuk memasang barang, mencari barang, melihat informasi penjual, dan berkomunikasi melalui fitur chat.</p>
+
+      <h4>2. Pendaftaran dan Akun</h4>
+      <ul>
+        <li>Pengguna wajib memberikan informasi yang benar dan tidak menyesatkan.</li>
+        <li>Pengguna bertanggung jawab menjaga keamanan email, kata sandi, dan akun masing-masing.</li>
+        <li>Dilarang menggunakan akun orang lain tanpa izin.</li>
+        <li>Jika mengetahui adanya penyalahgunaan akun, segera hubungi pengelola Lapak Bekas.</li>
+      </ul>
+
+      <h4>3. Ketentuan Penjual</h4>
+      <ul>
+        <li>Penjual hanya boleh menawarkan barang yang dimiliki atau berhak dijualnya.</li>
+        <li>Foto dan deskripsi barang harus sesuai dengan kondisi sebenarnya.</li>
+        <li>Penjual wajib menjelaskan kerusakan, kekurangan, atau kondisi khusus barang.</li>
+        <li>Harga dan informasi barang harus disampaikan secara jujur.</li>
+        <li>Penjual bertanggung jawab atas barang yang ditawarkan dan kesepakatan dengan pembeli.</li>
+      </ul>
+
+      <h4>4. Ketentuan Pembeli</h4>
+      <ul>
+        <li>Pembeli dianjurkan memeriksa informasi dan kondisi barang sebelum membeli.</li>
+        <li>Pembeli dapat bertanya kepada penjual melalui fitur komunikasi yang tersedia.</li>
+        <li>Pembeli bertanggung jawab memastikan kesepakatan harga, pembayaran, dan pengiriman sebelum transaksi.</li>
+        <li>Jangan mengirim uang sebelum memastikan penjual dan barang dapat dipercaya.</li>
+      </ul>
+
+      <h4>5. Transaksi dan Pembayaran</h4>
+      <p>Lapak Bekas hanya menyediakan sarana untuk mempertemukan penjual dan pembeli. Kesepakatan transaksi, pembayaran, dan pengiriman dilakukan secara langsung antara penjual dan pembeli.</p>
+      <p>Lapak Bekas tidak bertindak sebagai perantara pembayaran, tidak menyimpan dana transaksi, dan tidak menjamin pembayaran maupun pengiriman barang.</p>
+      <p>Pengguna disarankan menggunakan metode transaksi yang aman serta menyimpan bukti komunikasi dan pembayaran.</p>
+
+      <h4>6. Barang dan Aktivitas yang Dilarang</h4>
+      <p>Pengguna dilarang memasang atau memperjualbelikan:</p>
+      <ul>
+        <li>Barang hasil pencurian atau barang yang diperoleh secara ilegal.</li>
+        <li>Barang palsu atau barang yang melanggar hak kekayaan intelektual.</li>
+        <li>Narkotika, obat-obatan terlarang, senjata ilegal, dan barang berbahaya yang dilarang hukum.</li>
+        <li>Barang atau jasa lain yang dilarang oleh peraturan perundang-undangan.</li>
+        <li>Konten yang mengandung penipuan, ancaman, pelecehan, atau diskriminasi.</li>
+      </ul>
+
+      <h4>7. Penggunaan Fitur Chat</h4>
+      <ul>
+        <li>Gunakan fitur chat untuk komunikasi yang berkaitan dengan barang dan transaksi.</li>
+        <li>Dilarang mengirim spam, ancaman, penipuan, atau pesan yang mengganggu pengguna lain.</li>
+        <li>Jangan membagikan kata sandi, kode verifikasi, atau informasi rahasia akun.</li>
+        <li>Berkomunikasilah dengan sopan dan bertanggung jawab.</li>
+      </ul>
+
+      <h4>8. Privasi dan Keamanan</h4>
+      <p>Pengguna wajib menjaga informasi pribadi dan tidak menyalahgunakan informasi milik pengguna lain. Pengelolaan informasi pengguna dilakukan sesuai dengan kebijakan privasi Lapak Bekas dan ketentuan hukum yang berlaku.</p>
+
+      <h4>9. Laporan dan Penanganan Pelanggaran</h4>
+      <p>Jika menemukan barang, akun, atau aktivitas yang diduga melanggar ketentuan, pengguna dapat menghubungi pengelola melalui menu Hubungi Kami.</p>
+      <p>Lapak Bekas dapat meninjau laporan dan mengambil tindakan yang sesuai, termasuk membatasi atau menghapus konten serta membatasi akun yang melanggar ketentuan atau hukum yang berlaku.</p>
+
+      <h4>10. Tanggung Jawab Platform</h4>
+      <p>Lapak Bekas berupaya menjaga agar aplikasi dapat digunakan dengan baik. Namun, pengelola tidak menjamin kebenaran seluruh informasi yang dipasang pengguna, kualitas barang, perilaku penjual atau pembeli, maupun keberhasilan transaksi.</p>
+      <p>Perselisihan mengenai kondisi barang, pembayaran, atau pengiriman pada dasarnya merupakan tanggung jawab pihak yang melakukan transaksi, dengan tetap memperhatikan hak dan kewajiban menurut hukum yang berlaku.</p>
+
+      <h4>11. Perubahan Layanan dan Ketentuan</h4>
+      <p>Nusapixsel Studio dapat memperbarui fitur, layanan, maupun syarat dan ketentuan Lapak Bekas dari waktu ke waktu. Perubahan akan diinformasikan melalui aplikasi atau media resmi yang tersedia.</p>
+
+      <h4>12. Hukum yang Berlaku</h4>
+      <p>Syarat dan ketentuan ini tunduk pada hukum yang berlaku di Republik Indonesia.</p>
+
+      <h4>13. Hubungi Kami</h4>
+      <p>Jika memiliki pertanyaan, saran, atau laporan mengenai aplikasi, silakan gunakan menu Hubungi Kami di Lapak Bekas.</p>
+
+      <p style="margin-top:20px"><strong>Terima kasih telah menggunakan Lapak Bekas.</strong></p>
+      <p>Nusapixsel Studio<br>CREATE • INNOVATE • PLAY</p>
     </div>
   </section>
 

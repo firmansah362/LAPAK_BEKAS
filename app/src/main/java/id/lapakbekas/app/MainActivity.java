@@ -1,6 +1,11 @@
 package id.lapakbekas.app;
 
 import android.app.Activity;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import com.google.firebase.messaging.FirebaseMessaging;
+import org.json.JSONObject;
 import android.os.Bundle;
 import android.webkit.WebView;
 import android.webkit.WebSettings;
@@ -42,6 +47,7 @@ public class MainActivity extends Activity {
     private NativeAdView nativeAdView;
     private NativeAd nativeAd;
     private ValueCallback<Uri[]> unggahFileCallback;
+    private String tokenFCM;
 
     private static final int KODE_PILIH_FILE = 1001;
 
@@ -54,6 +60,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(
+                        new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                        2001
+                );
+            }
+        }
 
         getWindow().setStatusBarColor(Color.rgb(23, 105, 210));
         getWindow().setNavigationBarColor(Color.rgb(18, 83, 164));
@@ -115,6 +130,12 @@ public class MainActivity extends Activity {
                     WebView view,
                     WebResourceRequest request) {
                 return false;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                ambilTokenFCM();
             }
         });
 
@@ -251,6 +272,27 @@ public class MainActivity extends Activity {
             adView.loadAd(permintaan);
             muatNativeAd();
         });
+    }
+
+    private void ambilTokenFCM() {
+        FirebaseMessaging.getInstance().getToken()
+                .addOnCompleteListener(task -> {
+                    if (!task.isSuccessful()) {
+                        Log.e("LAPAK_FCM", "Gagal mengambil token FCM", task.getException());
+                        return;
+                    }
+
+                    tokenFCM = task.getResult();
+                    Log.d("LAPAK_FCM", "Token FCM berhasil diperoleh");
+
+                    if (web != null) {
+                        String tokenAman = JSONObject.quote(tokenFCM);
+                        web.evaluateJavascript(
+                                "if (window.onLapakFcmToken) window.onLapakFcmToken(" + tokenAman + ");",
+                                null
+                        );
+                    }
+                });
     }
 
     private void muatNativeAd() {

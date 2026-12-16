@@ -799,6 +799,36 @@ function escapeHTML(value) {
 let penggunaAktif = null;
 let channelNotifikasi = null;
 
+let tokenFCMPerangkat = null;
+
+window.onLapakFcmToken = function(token) {
+  tokenFCMPerangkat = token;
+  simpanTokenFCMKeSupabase();
+};
+
+async function simpanTokenFCMKeSupabase() {
+  if (!penggunaAktif || !tokenFCMPerangkat) return;
+
+  try {
+    const { error } = await supabaseClient
+      .from("device_tokens")
+      .upsert({
+        user_id: penggunaAktif.id,
+        token: tokenFCMPerangkat,
+        platform: "android",
+        updated_at: new Date().toISOString()
+      }, {
+        onConflict: "token"
+      });
+
+    if (error) throw error;
+
+    console.log("Token FCM berhasil disimpan.");
+  } catch (error) {
+    console.error("Gagal menyimpan token FCM:", error.message);
+  }
+}
+
 function tampilkanPopupNotifikasi(n) {
   let popup = document.getElementById("toastNotifikasi");
 
@@ -962,11 +992,13 @@ async function siapkanAuth() {
     penggunaAktif = data.session ? data.session.user : null;
     perbaruiTampilanAkun();
     pasangRealtimeNotifikasi(penggunaAktif ? penggunaAktif.id : null);
+    simpanTokenFCMKeSupabase();
 
     supabaseClient.auth.onAuthStateChange((_event, session) => {
       penggunaAktif = session ? session.user : null;
       perbaruiTampilanAkun();
       pasangRealtimeNotifikasi(penggunaAktif ? penggunaAktif.id : null);
+    simpanTokenFCMKeSupabase();
     });
   } catch (error) {
     document.getElementById("accountStatus").textContent =

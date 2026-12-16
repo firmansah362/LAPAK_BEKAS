@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "969005235247",
+    "project_id": "lapak-bekas-5e649",
+    "storage_bucket": "lapak-bekas-5e649.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:969005235247:android:ac848aa41a193a45491ada",
+        "android_client_info": {
+          "package_name": "Id.lapakbekas.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCWGoKBLObrMduGWPZi5QXiqEjibhvf8aY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:969005235247:android:833eb462b6987e48491ada",
+        "android_client_info": {
+          "package_name": "id.lapakbekas.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCWGoKBLObrMduGWPZi5QXiqEjibhvf8aY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

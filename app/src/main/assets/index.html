@@ -826,9 +826,14 @@ function productCard(p) {
 }
 
 function perbaruiPosisiNativeAd() {
+  if (!window.LapakNativeAds) return;
+
   const slot = document.getElementById("nativeAdSlot");
 
-  if (!slot || !window.LapakNativeAds) return;
+  if (!slot) {
+    window.LapakNativeAds.updatePosition(0, 0, 0, 0);
+    return;
+  }
 
   const rect = slot.getBoundingClientRect();
 

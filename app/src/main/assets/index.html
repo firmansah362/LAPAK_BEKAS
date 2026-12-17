@@ -1091,6 +1091,9 @@ async function simpanTokenFCMKeSupabase() {
   }
 }
 
+let _resolveEdit=null;
+function bukaModalEdit(data){return new Promise((resolve)=>{_resolveEdit=resolve;document.getElementById('editNama').value=data.name||'';document.getElementById('editHarga').value=data.price??'';document.getElementById('editKondisi').value=data.condition||'';document.getElementById('editDeskripsi').value=data.description||'';document.getElementById('modalEditBarang').style.display='flex';});}
+function tutupModalEdit(simpan){const m=document.getElementById('modalEditBarang');m.style.display='none';if(_resolveEdit){if(!simpan){_resolveEdit(null);}else{_resolveEdit({nama:document.getElementById('editNama').value,harga:document.getElementById('editHarga').value,kondisi:document.getElementById('editKondisi').value,deskripsi:document.getElementById('editDeskripsi').value});}_resolveEdit=null;}}
 function tampilkanPopupNotifikasi(n) {
   let popup = document.getElementById("toastNotifikasi");
 
@@ -1819,17 +1822,12 @@ async function editBarangSaya(id) {
     return;
   }
 
-  const nama = prompt("Nama barang:", data.name);
-  if (nama === null) return;
-
-  const harga = prompt("Harga barang:", data.price);
-  if (harga === null) return;
-
-  const kondisi = prompt("Kondisi barang:", data.condition || "");
-  if (kondisi === null) return;
-
-  const deskripsi = prompt("Deskripsi barang:", data.description || "");
-  if (deskripsi === null) return;
+  const hasilEdit = await bukaModalEdit(data);
+  if (!hasilEdit) return;
+  const nama = hasilEdit.nama;
+  const harga = hasilEdit.harga;
+  const kondisi = hasilEdit.kondisi;
+  const deskripsi = hasilEdit.deskripsi;
 
   if (!nama.trim() || !Number.isFinite(Number(harga)) || Number(harga) < 0) {
     alert("Nama atau harga barang tidak valid.");
@@ -2264,5 +2262,6 @@ window.addEventListener("load", async () => {
 });
 </script>
 
+<div id="modalEditBarang" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.5);align-items:center;justify-content:center;padding:15px"><div style="background:white;width:100%;max-width:420px;border-radius:14px;padding:18px"><h3 style="margin:0 0 12px">Edit Barang</h3><label style="font-size:13px">Nama barang</label><input id="editNama" style="width:100%;padding:10px;margin:4px 0 10px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box"><label style="font-size:13px">Harga barang</label><input id="editHarga" type="number" style="width:100%;padding:10px;margin:4px 0 10px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box"><label style="font-size:13px">Kondisi barang</label><input id="editKondisi" style="width:100%;padding:10px;margin:4px 0 10px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box"><label style="font-size:13px">Deskripsi barang</label><textarea id="editDeskripsi" rows="3" style="width:100%;padding:10px;margin:4px 0 14px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box"></textarea><div style="display:flex;gap:10px"><button onclick="tutupModalEdit(false)" style="flex:1;padding:11px;border:1px solid #ccc;background:#f1f1f1;border-radius:10px">Batal</button><button onclick="tutupModalEdit(true)" style="flex:1;padding:11px;border:none;background:#1769c2;color:white;border-radius:10px;font-weight:bold">Simpan</button></div></div></div>
 </body>
 </html>

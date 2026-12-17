@@ -707,6 +707,11 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
     <button class="secondary back" onclick="showPage('homePage')">← Kembali</button>
     <div class="panel" id="detailContent"></div>
   </section>
+
+  <section id="storePage" class="page">
+    <button class="secondary back" onclick="showPage('detailPage')">← Kembali</button>
+    <div class="panel" id="storeContent"></div>
+  </section>
 </main>
 
 <nav>
@@ -982,6 +987,7 @@ function openDetail(id) {
     <h3>Deskripsi barang</h3>
     <p>${escapeHTML(p.description||"Tidak ada deskripsi.")}</p>
     <p class="small">Penjual: ${escapeHTML(p.owner||"Pengguna Lapak Bekas")}</p>
+    ${p.online && p.seller_id ? `<button class="secondary" style="width:100%;margin-bottom:9px" onclick="bukaProfilToko('${p.seller_id}')">🏪 Lihat Toko Penjual</button>` : ""}
     <button class="primary" onclick="mulaiChat('${p.id}')">💬 Hubungi Penjual</button>
     <button class="secondary" style="width:100%;margin-top:9px" onclick="toggleFavorite('${p.id}');openDetail('${p.id}')" >♡ Tambahkan ke Favorit</button>
   `;
@@ -1877,6 +1883,98 @@ async function muatTokoSaya() {
   }
 
   tombol.disabled = false;
+}
+
+
+async function bukaProfilToko(sellerId) {
+  const box = document.getElementById("storeContent");
+
+  if (!sellerId) return;
+
+  box.innerHTML = '<p>Memuat profil toko...</p>';
+  showPage("storePage");
+
+  try {
+    const { data: toko, error: errorToko } = await supabaseClient
+      .from("stores")
+      .select("id,seller_id,store_name,description,photo_url")
+      .eq("seller_id", sellerId)
+      .maybeSingle();
+
+    if (errorToko) throw errorToko;
+
+    if (!toko) {
+      box.innerHTML = "<p>Toko penjual belum tersedia.</p>";
+      return;
+    }
+
+    const { data: barang, error: errorBarang } = await supabaseClient
+      .from("products")
+      .select("id,seller_id,name,price,category,condition,location,description,image_url,created_at")
+      .eq("seller_id", sellerId)
+      .order("created_at", { ascending: false });
+
+    if (errorBarang) throw errorBarang;
+
+    const daftarBarang = barang || [];
+
+    const fotoToko = toko.photo_url
+      ? `<img src="${escapeHTML(toko.photo_url)}" alt="Foto toko" style="width:90px;height:90px;object-fit:cover;border-radius:50%">`
+      : '<div style="font-size:55px">🏪</div>';
+
+    const tombolChat = daftarBarang.length &&
+      (!penggunaAktif || penggunaAktif.id !== sellerId)
+      ? `<button class="primary" style="width:100%;margin:12px 0" onclick="mulaiChat('${daftarBarang[0].id}')">💬 Chat Penjual</button>`
+      : "";
+
+    box.innerHTML = `
+      <div style="text-align:center;padding:15px 0">
+        ${fotoToko}
+        <h2>${escapeHTML(toko.store_name)}</h2>
+        <p>${escapeHTML(toko.description || "Belum ada deskripsi toko.")}</p>
+      </div>
+      ${tombolChat}
+      <hr>
+      <h3>Barang yang dijual (${daftarBarang.length})</h3>
+      <div class="products">
+        ${daftarBarang.length
+          ? daftarBarang.map(p => {
+              const id = String(p.id).replace(/'/g, "\\'");
+              return `
+                <div class="product" onclick="openDetail('${id}')">
+                  <div class="product-image">
+                    ${p.image_url
+                      ? `<img src="${escapeHTML(p.image_url)}" alt="${escapeHTML(p.name)}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`
+                      : "📦"}
+                  </div>
+                  <div class="product-info">
+                    <div class="product-name">${escapeHTML(p.name)}</div>
+                    <div class="price">${rupiah(p.price)}</div>
+                    <div class="location">📍 ${escapeHTML(p.location)}</div>
+                  </div>
+                </div>
+              `;
+            }).join("")
+          : "<p>Penjual belum memiliki barang.</p>"
+        }
+      </div>
+    `;
+
+    daftarBarang.forEach(p => {
+      if (!products.some(x => String(x.id) === String(p.id))) {
+        products.push({
+          ...p,
+          online: true,
+          owner: toko.store_name
+        });
+      }
+    });
+
+  } catch (error) {
+    console.error("Gagal membuka profil toko:", error);
+    box.innerHTML = "<p>Gagal memuat profil toko: " +
+      escapeHTML(error.message) + "</p>";
+  }
 }
 
 function bukaFormToko() {

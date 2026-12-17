@@ -360,7 +360,7 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
           <img id="gambarPreview" alt="Pratinjau foto barang"
             style="width:100%;max-height:240px;object-fit:contain;border-radius:12px">
         </div>
-        <p class="small">Format JPG, PNG, atau WebP. Maksimal 5 MB.</p>
+        <p class="small">Format JPG, PNG, atau WebP. Maksimal 10 MB.</p>
 
         <label>Deskripsi</label>
         <textarea id="itemDescription" maxlength="500" placeholder="Jelaskan kondisi barang..."></textarea>
@@ -1327,8 +1327,8 @@ document.getElementById("itemImage").addEventListener("change", function() {
     return;
   }
 
-  if (file.size > 5 * 1024 * 1024) {
-    alert("Ukuran foto maksimal 5 MB.");
+  if (file.size > 10 * 1024 * 1024) {
+    alert("Ukuran foto maksimal 10 MB.");
     this.value = "";
     preview.style.display = "none";
     return;
@@ -1379,7 +1379,7 @@ document.getElementById("sellForm").addEventListener("submit", async function(e)
         "image/webp": "webp"
       }[fileFoto.type];
 
-      if (!ekstensi || fileFoto.size > 5 * 1024 * 1024) {
+      if (!ekstensi || fileFoto.size > 10 * 1024 * 1024) {
         throw new Error("Format atau ukuran foto tidak valid.");
       }
 

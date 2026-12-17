@@ -788,7 +788,7 @@ function rupiah(value) {
   return "Rp " + Number(value).toLocaleString("id-ID");
 }
 
-function showPage(id,button) {
+function showPage(id,button) { try{localStorage.setItem("lapak_last_page", id);}catch(e){}
   document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
   document.getElementById(id).classList.add("active");
   if(button) {
@@ -2175,6 +2175,17 @@ renderFavorites();
 updateProfile();
 
 siapkanAuth();
+
+// Pulihkan halaman terakhir setelah refresh
+setTimeout(() => {
+  try {
+    const terakhir = localStorage.getItem("lapak_last_page");
+    if (terakhir && document.getElementById(terakhir) && terakhir !== "homePage") {
+      const tombol = document.querySelector('nav button[onclick*="' + terakhir + '"]');
+      showPage(terakhir, tombol || undefined);
+    }
+  } catch(e){}
+}, 500);
 
 (function pasangPullToRefresh() {
   let awalY = 0;

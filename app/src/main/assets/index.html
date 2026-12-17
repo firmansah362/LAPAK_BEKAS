@@ -286,9 +286,35 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
   z-index:2;
 }
 
+
+#pullRefreshIndicator {
+  position:fixed;
+  top:0;
+  left:0;
+  right:0;
+  z-index:9999;
+  height:0;
+  overflow:hidden;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:white;
+  color:#1769d2;
+  font-size:13px;
+  font-weight:bold;
+  transition:height .15s ease;
+}
+#pullRefreshIndicator.active {
+  height:55px;
+}
+
 </style>
 </head>
 <body>
+
+<div id="pullRefreshIndicator">↓ Tarik untuk refresh</div>
+
+
 
 <div id="photoViewer" onclick="tutupFoto()">
   <button id="photoViewerClose" onclick="event.stopPropagation();tutupFoto()">×</button>
@@ -2147,7 +2173,62 @@ renderCategories();
 renderProducts();
 renderFavorites();
 updateProfile();
+
 siapkanAuth();
+
+(function pasangPullToRefresh() {
+  let awalY = 0;
+  let jarakTarik = 0;
+  let menarik = false;
+  const indikator = document.getElementById("pullRefreshIndicator");
+
+  window.addEventListener("touchstart", function(e) {
+    const halaman = document.querySelector(".page.active");
+    const fokus = document.activeElement;
+
+    if (!halaman || halaman.id === "chatPage") return;
+    if (window.scrollY > 0) return;
+    if (fokus && /INPUT|TEXTAREA|SELECT/.test(fokus.tagName)) return;
+
+    awalY = e.touches[0].clientY;
+    jarakTarik = 0;
+    menarik = true;
+  }, { passive: true });
+
+  window.addEventListener("touchmove", function(e) {
+    if (!menarik) return;
+
+    const halaman = document.querySelector(".page.active");
+    if (!halaman || halaman.id === "chatPage") {
+      menarik = false;
+      indikator.classList.remove("active");
+      return;
+    }
+
+    jarakTarik = e.touches[0].clientY - awalY;
+
+    if (jarakTarik > 0 && window.scrollY <= 0) {
+      indikator.classList.add("active");
+      indikator.textContent = jarakTarik > 80
+        ? "↑ Lepaskan untuk refresh"
+        : "↓ Tarik untuk refresh";
+    }
+  }, { passive: true });
+
+  window.addEventListener("touchend", function() {
+    if (!menarik) return;
+    menarik = false;
+
+    if (jarakTarik > 80) {
+      indikator.textContent = "Memuat ulang...";
+      setTimeout(() => window.location.reload(), 300);
+    } else {
+      indikator.classList.remove("active");
+    }
+
+    jarakTarik = 0;
+  }, { passive: true });
+})();
 </script>
 
 <script>

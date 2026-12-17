@@ -971,7 +971,7 @@ window.addEventListener("popstate", function() {
   }
 });
 
-function openDetail(id) {
+async function openDetail(id) {
   const p=products.find(x=>String(x.id)===String(id));
   if(!p) return;
   document.getElementById("detailContent").innerHTML=`
@@ -987,11 +987,42 @@ function openDetail(id) {
     <h3>Deskripsi barang</h3>
     <p>${escapeHTML(p.description||"Tidak ada deskripsi.")}</p>
     <p class="small">Penjual: ${escapeHTML(p.owner||"Pengguna Lapak Bekas")}</p>
-    ${p.online && p.seller_id ? `<button class="secondary" style="width:100%;margin-bottom:9px" onclick="bukaProfilToko('${p.seller_id}')">🏪 Lihat Toko Penjual</button>` : ""}
+    <div id="detailStoreIdentity"></div>
     <button class="primary" onclick="mulaiChat('${p.id}')">💬 Hubungi Penjual</button>
     <button class="secondary" style="width:100%;margin-top:9px" onclick="toggleFavorite('${p.id}');openDetail('${p.id}')" >♡ Tambahkan ke Favorit</button>
   `;
   showPage("detailPage");
+
+  if (p.online && p.seller_id) {
+    try {
+      const { data: toko, error } = await supabaseClient
+        .from("stores")
+        .select("store_name,photo_url")
+        .eq("seller_id", p.seller_id)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      const identitas = document.getElementById("detailStoreIdentity");
+
+      if (toko && identitas) {
+        identitas.innerHTML = `
+          <div style="display:flex;align-items:center;gap:12px;padding:12px;margin:12px 0;background:#f3f7ff;border-radius:12px">
+            ${toko.photo_url
+              ? `<img src="${escapeHTML(toko.photo_url)}" alt="Foto toko" style="width:52px;height:52px;border-radius:50%;object-fit:cover">`
+              : '<div style="width:52px;height:52px;border-radius:50%;background:#e3ecfa;display:flex;align-items:center;justify-content:center;font-size:25px">🏪</div>'}
+            <div style="flex:1;min-width:0">
+              <b>${escapeHTML(toko.store_name)}</b>
+              <div class="small">Toko penjual</div>
+            </div>
+            <button class="secondary" onclick="bukaProfilToko('${p.seller_id}')">Lihat Toko</button>
+          </div>
+        `;
+      }
+    } catch (error) {
+      console.error("Gagal memuat identitas toko:", error);
+    }
+  }
 }
 
 function escapeHTML(value) {

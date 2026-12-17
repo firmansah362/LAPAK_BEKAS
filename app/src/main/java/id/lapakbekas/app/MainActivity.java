@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
                         return;
                     }
 
-                    float scale = getResources().getDisplayMetrics().density * web.getScale();
+                    float scale = getResources().getDisplayMetrics().density; // diperbaiki: sebelumnya dobel, density * getScale() bikin iklan meluber
 
                     int lebarSlot = Math.round(width * scale);
                     int tinggiSlot = Math.round(height * scale);

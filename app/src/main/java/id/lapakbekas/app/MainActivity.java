@@ -52,10 +52,10 @@ public class MainActivity extends Activity {
     private static final int KODE_PILIH_FILE = 1001;
 
     private static final String ID_BANNER_UJI =
-            "ca-app-pub-3940256099942544/9214589741";
+            "ca-app-pub-2109739256517210/1162495586";
 
     private static final String ID_NATIVE_UJI =
-            "ca-app-pub-3940256099942544/2247696110";
+            "ca-app-pub-2109739256517210/7199234986";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

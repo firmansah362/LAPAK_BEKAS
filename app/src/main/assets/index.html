@@ -1017,7 +1017,6 @@ async function openDetail(id) {
     <hr>
     <h3>Deskripsi barang</h3>
     <p>${escapeHTML(p.description||"Tidak ada deskripsi.")}</p>
-    <p class="small">Penjual: ${escapeHTML(p.owner||"Penjual")}</p>
     <div id="detailStoreIdentity"></div>
     <button class="primary" onclick="mulaiChat('${p.id}')">💬 Hubungi Penjual</button>
     <button class="secondary" style="width:100%;margin-top:9px;background:#fff3cd;border:1px solid #f0c040;font-weight:bold" onclick="tawarHarga('${p.id}', ${p.price})">💰 Tawar Harga</button>

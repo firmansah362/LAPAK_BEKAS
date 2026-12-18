@@ -208,6 +208,37 @@ textarea { min-height:85px; resize:vertical; }
   border-radius:13px;
   box-sizing:border-box;
 }
+.detail-gallery {
+  height:240px;
+  width:100%;
+  display:flex;
+  overflow-x:auto;
+  scroll-snap-type:x mandatory;
+  scrollbar-width:none;
+  border-radius:13px;
+  background:#edf4ff;
+}
+.detail-gallery::-webkit-scrollbar {
+  display:none;
+}
+.detail-gallery img {
+  flex:0 0 100%;
+  width:100%;
+  height:240px;
+  object-fit:cover;
+  scroll-snap-align:start;
+  cursor:zoom-in;
+}
+.detail-gallery-count {
+  position:absolute;
+  right:10px;
+  bottom:10px;
+  background:#0009;
+  color:white;
+  padding:5px 10px;
+  border-radius:20px;
+  font-size:12px;
+}
 .detail-price { font-size:23px; color:var(--green); font-weight:bold; margin:12px 0; }
 .back { margin-bottom:12px; }
 hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
@@ -385,13 +416,10 @@ hr { border:0; border-top:1px solid #edf0ed; margin:15px 0; }
         <label>Lokasi</label>
         <input id="itemLocation" required maxlength="60" placeholder="Contoh: Jabung, Malang">
 
-        <label>Foto barang</label>
-        <input id="itemImage" type="file" accept="image/jpeg,image/png,image/webp">
-        <div id="previewFoto" style="display:none;margin:12px 0">
-          <img id="gambarPreview" alt="Pratinjau foto barang"
-            style="width:100%;max-height:240px;object-fit:contain;border-radius:12px">
-        </div>
-        <p class="small">Format JPG, PNG, atau WebP. Maksimal 10 MB.</p>
+        <label>Foto barang (maksimal 5 foto)</label>
+        <input id="itemImage" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+        <div id="previewFoto" style="display:none;margin:12px 0;display:flex;flex-wrap:wrap;gap:8px"></div>
+        <p class="small">Format JPG, PNG, atau WebP. Maksimal 5 foto, masing-masing 10 MB.</p>
 
         <label>Deskripsi</label>
         <textarea id="itemDescription" maxlength="500" placeholder="Jelaskan kondisi barang..."></textarea>
@@ -885,12 +913,36 @@ function clearCategory() {
   renderProducts();
 }
 
+function daftarFotoProduk(value) {
+  if (!value) return [];
+
+  if (Array.isArray(value)) {
+    return value.filter(url => typeof url === "string" && url);
+  }
+
+  if (typeof value === "string") {
+    try {
+      const hasil = JSON.parse(value);
+      if (Array.isArray(hasil)) {
+        return hasil.filter(url => typeof url === "string" && url);
+      }
+    } catch (e) {}
+
+    return [value];
+  }
+
+  return [];
+}
+
 function productCard(p) {
   const saved=favorites.some(id=>String(id)===String(p.id));
+  const fotoProduk = daftarFotoProduk(p.image_url);
+  const fotoUtama = fotoProduk[0];
+
   return `<div class="product">
     <div onclick="openDetail('${p.id}')" >
-      <div class="product-image">${p.image_url
-        ? `<img src="${escapeHTML(p.image_url)}" alt="${escapeHTML(p.name)}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`
+      <div class="product-image">${fotoUtama
+        ? `<img src="${escapeHTML(fotoUtama)}" alt="${escapeHTML(p.name)}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`
         : (p.emoji || "📦")}</div>
       <div class="product-info">
         <div class="product-name">${escapeHTML(p.name)}</div>
@@ -1005,10 +1057,23 @@ window.addEventListener("popstate", function() {
 async function openDetail(id) {
   const p=products.find(x=>String(x.id)===String(id));
   if(!p) return;
+  const fotoProduk = daftarFotoProduk(p.image_url);
+
+  const galeriFoto = fotoProduk.length
+    ? `<div style="position:relative">
+        <div class="detail-gallery" id="detailGallery">
+          ${fotoProduk.map(url =>
+            `<img src="${escapeHTML(url)}" alt="${escapeHTML(p.name)}" onclick="event.stopPropagation();bukaFoto(this.src)">`
+          ).join("")}
+        </div>
+        ${fotoProduk.length > 1
+          ? `<div class="detail-gallery-count" id="detailGalleryCount">1/${fotoProduk.length}</div>`
+          : ""}
+      </div>`
+    : `<div class="detail-emoji">${p.emoji || "📦"}</div>`;
+
   document.getElementById("detailContent").innerHTML=`
-    <div class="detail-emoji">${p.image_url
-      ? `<img src="${escapeHTML(p.image_url)}" alt="${escapeHTML(p.name)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;border-radius:12px;cursor:zoom-in" onclick="event.stopPropagation();bukaFoto(this.src)">`
-      : (p.emoji || "📦")}</div>
+    ${galeriFoto}
     <h2>${escapeHTML(p.name)}</h2>
     <div class="detail-price">${rupiah(p.price)}</div>
     <p>📍 ${escapeHTML(p.location)}</p>
@@ -1023,6 +1088,21 @@ async function openDetail(id) {
     <button class="secondary" style="width:100%;margin-top:9px" onclick="toggleFavorite('${p.id}');openDetail('${p.id}')" >♡ Tambahkan ke Favorit</button>
   `;
   showPage("detailPage");
+
+  const galeri = document.getElementById("detailGallery");
+  if (galeri) {
+    const indikator = document.getElementById("detailGalleryCount");
+
+    galeri.addEventListener("scroll", () => {
+      if (!indikator) return;
+
+      const lebar = galeri.clientWidth;
+      if (!lebar) return;
+
+      const nomor = Math.round(galeri.scrollLeft / lebar) + 1;
+      indikator.textContent = nomor + "/" + galeri.children.length;
+    });
+  }
 
   if (p.online && p.seller_id) {
     try {
@@ -1347,32 +1427,51 @@ async function muatBarangOnline() {
 
 
 document.getElementById("itemImage").addEventListener("change", function() {
-  const file = this.files[0];
+  const files = Array.from(this.files);
   const preview = document.getElementById("previewFoto");
-  const gambar = document.getElementById("gambarPreview");
 
-  if (!file) {
-    preview.style.display = "none";
-    gambar.removeAttribute("src");
-    return;
-  }
+  preview.innerHTML = "";
 
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-    alert("Format foto harus JPG, PNG, atau WebP.");
+  if (files.length > 5) {
+    alert("Maksimal 5 foto untuk setiap barang.");
     this.value = "";
     preview.style.display = "none";
     return;
   }
 
-  if (file.size > 10 * 1024 * 1024) {
-    alert("Ukuran foto maksimal 10 MB.");
-    this.value = "";
+  for (const file of files) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      alert("Semua foto harus berformat JPG, PNG, atau WebP.");
+      this.value = "";
+      preview.style.display = "none";
+      preview.innerHTML = "";
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      alert("Setiap foto maksimal 10 MB.");
+      this.value = "";
+      preview.style.display = "none";
+      preview.innerHTML = "";
+      return;
+    }
+  }
+
+  if (files.length === 0) {
     preview.style.display = "none";
     return;
   }
 
-  gambar.src = URL.createObjectURL(file);
-  preview.style.display = "block";
+  files.forEach((file, index) => {
+    const gambar = document.createElement("img");
+    gambar.src = URL.createObjectURL(file);
+    gambar.alt = "Pratinjau foto " + (index + 1);
+    gambar.style.cssText =
+      "width:85px;height:85px;object-fit:cover;border-radius:10px;border:1px solid #ddd";
+    preview.appendChild(gambar);
+  });
+
+  preview.style.display = "flex";
 });
 
 document.getElementById("sellForm").addEventListener("submit", async function(e) {
@@ -1383,7 +1482,7 @@ document.getElementById("sellForm").addEventListener("submit", async function(e)
     return;
   }
 
-  const fileFoto = document.getElementById("itemImage").files[0];
+  const fileFoto = Array.from(document.getElementById("itemImage").files);
 
   const item = {
     name: document.getElementById("itemName").value.trim(),
@@ -1393,7 +1492,7 @@ document.getElementById("sellForm").addEventListener("submit", async function(e)
     location: document.getElementById("itemLocation").value.trim(),
     description: document.getElementById("itemDescription").value.trim(),
     seller_id: penggunaAktif.id,
-    image_url: null
+    image_url: []
   };
 
   if (!item.name || !item.location ||
@@ -1406,43 +1505,46 @@ document.getElementById("sellForm").addEventListener("submit", async function(e)
   tombol.disabled = true;
   tombol.textContent = "Menyimpan...";
 
-  let pathFoto = null;
+  const daftarPathFoto = [];
 
   try {
-    if (fileFoto) {
+    for (const file of fileFoto) {
       const ekstensi = {
         "image/jpeg": "jpg",
         "image/png": "png",
         "image/webp": "webp"
-      }[fileFoto.type];
+      }[file.type];
 
-      if (!ekstensi || fileFoto.size > 10 * 1024 * 1024) {
+      if (!ekstensi || file.size > 10 * 1024 * 1024) {
         throw new Error("Format atau ukuran foto tidak valid.");
       }
 
       const namaFile = Date.now() + "-" +
         Math.random().toString(36).slice(2) + "." + ekstensi;
 
-      pathFoto = penggunaAktif.id + "/" + namaFile;
+      const pathFoto = penggunaAktif.id + "/" + namaFile;
 
-      tombol.textContent = "Mengunggah foto...";
+      tombol.textContent = "Mengunggah foto " +
+        (daftarPathFoto.length + 1) + " dari " + fileFoto.length + "...";
 
       const { error: uploadError } = await supabaseClient
         .storage
         .from("foto-barang")
-        .upload(pathFoto, fileFoto, {
-          contentType: fileFoto.type,
+        .upload(pathFoto, file, {
+          contentType: file.type,
           upsert: false
         });
 
       if (uploadError) throw uploadError;
+
+      daftarPathFoto.push(pathFoto);
 
       const { data: urlData } = supabaseClient
         .storage
         .from("foto-barang")
         .getPublicUrl(pathFoto);
 
-      item.image_url = urlData.publicUrl;
+      item.image_url.push(urlData.publicUrl);
     }
 
     tombol.textContent = "Menyimpan barang...";
@@ -1474,7 +1576,7 @@ document.getElementById("sellForm").addEventListener("submit", async function(e)
     this.reset();
 
     document.getElementById("previewFoto").style.display = "none";
-    document.getElementById("gambarPreview").removeAttribute("src");
+    document.getElementById("previewFoto").innerHTML = "";
 
     selectedCategory = "Semua";
     renderCategories();
@@ -1488,10 +1590,10 @@ document.getElementById("sellForm").addEventListener("submit", async function(e)
   } catch (error) {
     console.error("Gagal memasang barang:", error);
 
-    if (pathFoto) {
+    if (daftarPathFoto.length) {
       await supabaseClient.storage
         .from("foto-barang")
-        .remove([pathFoto]);
+        .remove(daftarPathFoto);
     }
 
     alert("Gagal memasang barang: " + error.message);
@@ -2041,8 +2143,8 @@ async function bukaProfilToko(sellerId) {
               return `
                 <div class="product" onclick="openDetail('${id}')">
                   <div class="product-image">
-                    ${p.image_url
-                      ? `<img src="${escapeHTML(p.image_url)}" alt="${escapeHTML(p.name)}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`
+                    ${daftarFotoProduk(p.image_url)[0]
+                      ? `<img src="${escapeHTML(daftarFotoProduk(p.image_url)[0])}" alt="${escapeHTML(p.name)}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`
                       : "📦"}
                   </div>
                   <div class="product-info">

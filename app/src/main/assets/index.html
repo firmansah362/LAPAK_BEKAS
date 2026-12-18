@@ -1017,7 +1017,7 @@ async function openDetail(id) {
     <hr>
     <h3>Deskripsi barang</h3>
     <p>${escapeHTML(p.description||"Tidak ada deskripsi.")}</p>
-    <p class="small">Penjual: ${escapeHTML(p.owner||"Pengguna Lapak Bekas")}</p>
+    <p class="small">Penjual: ${escapeHTML(p.owner||"Penjual")}</p>
     <div id="detailStoreIdentity"></div>
     <button class="primary" onclick="mulaiChat('${p.id}')">💬 Hubungi Penjual</button>
     <button class="secondary" style="width:100%;margin-top:9px;background:#fff3cd;border:1px solid #f0c040;font-weight:bold" onclick="tawarHarga('${p.id}', ${p.price})">💰 Tawar Harga</button>
@@ -1313,6 +1313,11 @@ async function muatBarangOnline() {
 
     const barangLokal = products.filter(p => !p.online);
 
+    let namaTokoMap = {};
+    try {
+      const tokoRes = await supabaseClient.from("stores").select("seller_id,store_name");
+      if (tokoRes.data) { tokoRes.data.forEach(t => { if(t.seller_id && t.store_name) namaTokoMap[String(t.seller_id)] = t.store_name; }); }
+    } catch(e) { console.log("Gagal ambil nama toko", e.message); }
     const barangOnline = data.map(row => ({
       id: String(row.id),
       seller_id: row.seller_id,
@@ -1324,9 +1329,7 @@ async function muatBarangOnline() {
       description: row.description || "",
       image_url: row.image_url || null,
       emoji: "📦",
-      owner: penggunaAktif && penggunaAktif.id === row.seller_id
-        ? "Saya"
-        : "Penjual Lapak Bekas",
+      owner: namaTokoMap[String(row.seller_id)] || (penggunaAktif && penggunaAktif.id === row.seller_id ? "Saya" : "Penjual"),
       online: true
     }));
 
@@ -2194,7 +2197,7 @@ async function simpanToko() {
 }
 
 function updateProfile() {
-  document.getElementById("myCount").textContent=products.filter(p=>p.owner==="Pengguna perangkat ini").length;
+  document.getElementById("myCount").textContent=products.filter(p=>p.owner==="Penjual perangkat ini").length;
   document.getElementById("favCount").textContent=favorites.length;
   muatTokoSaya();
 }

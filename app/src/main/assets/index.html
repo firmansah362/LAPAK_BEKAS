@@ -1020,6 +1020,7 @@ async function openDetail(id) {
     <p class="small">Penjual: ${escapeHTML(p.owner||"Pengguna Lapak Bekas")}</p>
     <div id="detailStoreIdentity"></div>
     <button class="primary" onclick="mulaiChat('${p.id}')">💬 Hubungi Penjual</button>
+    <button class="secondary" style="width:100%;margin-top:9px;background:#fff3cd;border:1px solid #f0c040;font-weight:bold" onclick="tawarHarga('${p.id}', ${p.price})">💰 Tawar Harga</button>
     <button class="secondary" style="width:100%;margin-top:9px" onclick="toggleFavorite('${p.id}');openDetail('${p.id}')" >♡ Tambahkan ke Favorit</button>
   `;
   showPage("detailPage");
@@ -1568,6 +1569,32 @@ async function muatDaftarChat() {
   }
 }
 
+async function tawarHarga(productId, hargaAsli) {
+  if (!penggunaAktif) { alert('Silakan masuk dulu.'); showPage('profilePage'); return; }
+  const p = products.find(x => String(x.id) === String(productId));
+  if (!p || !p.online || !p.seller_id) { alert('Tawar hanya untuk barang online.'); return; }
+  if (p.seller_id === penggunaAktif.id) { alert('Tidak bisa tawar barang sendiri.'); return; }
+  const inp = prompt('Harga asli: ' + rupiah(hargaAsli) + ' Mau nawar berapa? contoh 150000');
+  if (inp === null) return;
+  const tawaran = parseInt(String(inp).replace(/[^0-9]/g,''), 10);
+  if (!tawaran || tawaran <= 0) { alert('Harga tidak valid.'); return; }
+  if (tawaran >= hargaAsli) { alert('Tawar harus lebih kecil dari harga asli.'); return; }
+  try {
+    let res = await supabaseClient.from('conversations').select('id').eq('product_id', p.id).eq('buyer_id', penggunaAktif.id).maybeSingle();
+    let data = res.data;
+    if (res.error) throw res.error;
+    if (!data) {
+      const hasil = await supabaseClient.from('conversations').insert({ product_id: p.id, buyer_id: penggunaAktif.id, seller_id: p.seller_id }).select('id').single();
+      if (hasil.error) throw hasil.error;
+      data = hasil.data;
+    }
+    const pesan = 'PENAWARAN BARU untuk ' + p.name + ': Saya menawar dari ' + rupiah(hargaAsli) + ' menjadi ' + rupiah(tawaran) + '. Boleh?';
+    const kirim = await supabaseClient.from('messages').insert({ conversation_id: data.id, sender_id: penggunaAktif.id, body: pesan });
+    if (kirim.error) throw kirim.error;
+    showPage('chatPage');
+    await bukaPercakapan(data.id);
+  } catch(e){ alert('Gagal: ' + e.message); }
+}
 async function mulaiChat(productId) {
   if (!penggunaAktif) {
     alert("Silakan masuk ke akun terlebih dahulu.");

@@ -35,6 +35,8 @@ jobs:
           cp -r app/src/main/assets/. site/
           mkdir -p site/website
           cp -r website/. site/website/
+          mkdir -p site/viralink-admin
+          cp -r viralink-admin/. site/viralink-admin/
 
       - name: Unggah file website
         uses: actions/upload-pages-artifact@v3

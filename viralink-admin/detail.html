@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Detail Kampanye - ViraLink Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f4fb;font-family:Arial;color:#202443}
+header{background:linear-gradient(120deg,#242044,#6554e8);color:white;padding:24px 20px}
+main{max-width:750px;margin:auto;padding:18px}
+.card{background:white;padding:20px;border-radius:16px;margin-bottom:15px;box-shadow:0 4px 16px #00000008}
+h2{margin-top:0}
+.label{font-size:12px;color:#858ba2;margin-bottom:5px}
+.value{font-size:15px;font-weight:bold;overflow-wrap:anywhere}
+.field{padding:13px 0;border-bottom:1px solid #eee}
+.field:last-child{border:0}
+button{border:0;border-radius:10px;padding:13px 17px;background:#6554e8;color:white;font-weight:bold}
+#pesan{font-size:13px;color:#777;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+<h2>Detail Kampanye</h2>
+<p>ViraLink Admin</p>
+</header>
+<main>
+<div class="card">
+<p id="pesan">Memeriksa akun dan memuat kampanye...</p>
+<div id="detail"></div>
+</div>
+<button onclick="location.href='dashboard.html'">Kembali ke Dashboard</button>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const pesan=document.getElementById("pesan");
+const detail=document.getElementById("detail");
+const id=new URLSearchParams(location.search).get("id");
+
+function rupiah(nilai){
+ return "Rp"+Number(nilai||0).toLocaleString("id-ID");
+}
+
+function tambah(label,nilai){
+ const baris=document.createElement("div");
+ baris.className="field";
+
+ const judul=document.createElement("div");
+ judul.className="label";
+ judul.textContent=label;
+
+ const isi=document.createElement("div");
+ isi.className="value";
+ isi.textContent=nilai===undefined || nilai===null || nilai===""
+  ?"-":String(nilai);
+
+ baris.append(judul,isi);
+ detail.appendChild(baris);
+}
+
+onAuthStateChanged(auth,async(user)=>{
+ if(!user){
+  location.href="index.html";
+  return;
+ }
+
+ try{
+  const admin=await getDoc(doc(db,"admins",user.uid));
+
+  if(!admin.exists() || admin.data().aktif!==true){
+   await signOut(auth);
+   location.href="index.html";
+   return;
+  }
+
+  if(!id){
+   pesan.textContent="ID kampanye tidak ditemukan.";
+   return;
+  }
+
+  const hasil=await getDoc(doc(db,"campaigns",id));
+
+  if(!hasil.exists()){
+   pesan.textContent="Kampanye tidak ditemukan.";
+   return;
+  }
+
+  const data=hasil.data();
+  pesan.textContent="Detail kampanye berhasil dimuat.";
+
+  tambah("Nama Kampanye",data.nama);
+  tambah("Deskripsi",data.deskripsi);
+  tambah("UID Pengiklan",data.pengiklanUid);
+  tambah("Anggaran Promosi",rupiah(data.anggaran));
+  tambah("Biaya Layanan",rupiah(data.biayaLayanan));
+  tambah("Total Tagihan",rupiah(data.totalTagihan));
+  tambah("Imbalan per Tugas",rupiah(data.rewardPerTugas));
+  tambah("Kuota Tugas",data.kuota);
+  tambah("Status Kampanye",data.status);
+
+  let tanggal="-";
+  if(data.createdAt && data.createdAt.toDate){
+   tanggal=data.createdAt.toDate().toLocaleString("id-ID");
+  }
+  tambah("Tanggal Dibuat",tanggal);
+
+ }catch(error){
+  pesan.textContent="Gagal memuat detail: "+error.message;
+ }
+});
+</script>
+</body>
+</html>

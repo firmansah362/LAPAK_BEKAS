@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard - ViraLink Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f4fb;font-family:Arial;color:#202443}
+header{background:linear-gradient(120deg,#242044,#6554e8);color:white;padding:25px 20px}
+header h2{margin:0 0 7px}
+header p{margin:0;color:#ddd8ff;font-size:13px}
+main{max-width:900px;margin:auto;padding:18px}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.card{background:white;padding:18px;border-radius:15px;box-shadow:0 4px 16px #00000008;margin-bottom:14px}
+.label{font-size:12px;color:#858ba2}
+.number{font-size:27px;font-weight:bold;margin-top:9px}
+h3{font-size:17px}
+.campaign{border-top:1px solid #eee;padding:15px 0}
+.campaign:first-child{border-top:0}
+.status{display:inline-block;padding:6px 9px;border-radius:20px;background:#fff3d8;color:#946200;font-size:11px}
+.info{font-size:13px;color:#737991;line-height:1.7}
+button{border:0;border-radius:10px;padding:11px 16px;background:#6554e8;color:white;font-weight:bold}
+#pesan{font-size:13px;color:#777;line-height:1.6}
+footer{text-align:center;padding:25px;color:#9298aa;font-size:12px}
+@media(min-width:600px){.cards{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<header>
+<h2>ViraLink Admin</h2>
+<p>Panel kontrol dan pengelolaan platform</p>
+</header>
+
+<main>
+<div class="card">
+<div class="label">Administrator</div>
+<strong id="email">Memeriksa akun...</strong>
+</div>
+
+<div class="cards">
+<div class="card">
+<div class="label">Total Kampanye</div>
+<div class="number" id="total">0</div>
+</div>
+<div class="card">
+<div class="label">Menunggu Pemeriksaan</div>
+<div class="number" id="menunggu">0</div>
+</div>
+<div class="card">
+<div class="label">Disetujui</div>
+<div class="number" id="disetujui">0</div>
+</div>
+</div>
+
+<div class="card">
+<h3>Daftar Semua Kampanye</h3>
+<p id="pesan">Memuat kampanye...</p>
+<input id="cari" type="search" placeholder="Cari nama kampanye..." style="width:100%;padding:13px;border:1px solid #ddd;border-radius:10px;margin:10px 0">
+<select id="filter" style="width:100%;padding:13px;border:1px solid #ddd;border-radius:10px;margin-bottom:15px">
+<option value="semua">Semua Kampanye</option>
+<option value="menunggu_pemeriksaan">Menunggu Pemeriksaan</option>
+<option value="disetujui">Disetujui</option>
+</select>
+<div id="daftar"></div>
+</div>
+
+<div class="card">
+<button id="keluar">Keluar dari Admin</button>
+</div>
+</main>
+
+<footer>ViraLink Admin © 2026</footer>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {
+ onAuthStateChanged,signOut
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {
+ doc,getDoc,collection,getDocs,query,orderBy
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const pesan=document.getElementById("pesan");
+const daftar=document.getElementById("daftar");
+let sedangMemuat=false;
+let semuaKampanye=[];
+
+function tampilkanKampanye(){
+ const cari=document.getElementById("cari").value.toLowerCase();
+ const filter=document.getElementById("filter").value;
+ daftar.innerHTML="";
+
+ const hasil=semuaKampanye.filter(item=>{
+  const cocokNama=(item.data.nama||"").toLowerCase().includes(cari);
+  const cocokStatus=filter==="semua" || item.data.status===filter;
+  return cocokNama && cocokStatus;
+ });
+
+ hasil.forEach(item=>{
+  const data=item.data;
+  const elemen=document.createElement("div");
+  elemen.className="campaign";
+
+  const nama=document.createElement("strong");
+  nama.textContent=data.nama||"Tanpa nama";
+
+  const status=document.createElement("div");
+  status.className="status";
+  status.textContent=data.status||"Status tidak diketahui";
+
+  const info=document.createElement("p");
+  info.className="info";
+  info.textContent="Anggaran promosi: Rp"+Number(data.anggaran||0).toLocaleString("id-ID")+
+   " | Imbalan: Rp"+Number(data.rewardPerTugas||0).toLocaleString("id-ID")+
+   " | Kuota: "+Number(data.kuota||0)+" tugas";
+
+  const tombol=document.createElement("button");
+  tombol.textContent="Lihat Detail";
+  tombol.onclick=()=>location.href="detail.html?id="+encodeURIComponent(item.id);
+
+  elemen.append(nama,status,info,tombol);
+  daftar.appendChild(elemen);
+ });
+
+ if(hasil.length===0){
+  daftar.textContent="Tidak ada kampanye yang cocok.";
+ }
+}
+
+document.getElementById("cari").addEventListener("input",tampilkanKampanye);
+document.getElementById("filter").addEventListener("change",tampilkanKampanye);
+
+async function muatKampanye(){
+ const q=query(collection(db,"campaigns"),orderBy("createdAt","desc"));
+ const hasil=await getDocs(q);
+ let menunggu=0;
+ let disetujui=0;
+
+ document.getElementById("total").textContent=hasil.size;
+ semuaKampanye=[];
+
+ hasil.forEach(dok=>{
+  const data=dok.data();
+  if(data.status==="menunggu_pemeriksaan") menunggu++;
+  if(data.status==="disetujui") disetujui++;
+  semuaKampanye.push({id:dok.id,data});
+ });
+
+ document.getElementById("menunggu").textContent=menunggu;
+ document.getElementById("disetujui").textContent=disetujui;
+ tampilkanKampanye();
+
+ pesan.textContent=hasil.empty
+  ?"Belum ada kampanye."
+  :"Berhasil memuat "+hasil.size+" kampanye.";
+}
+
+onAuthStateChanged(auth,async(user)=>{
+ if(sedangMemuat) return;
+ if(!user){
+  location.href="index.html";
+  return;
+ }
+
+ sedangMemuat=true;
+
+ try{
+  const adminRef=await getDoc(doc(db,"admins",user.uid));
+
+  if(!adminRef.exists() || adminRef.data().aktif!==true){
+   await signOut(auth);
+   location.href="index.html";
+   return;
+  }
+
+  document.getElementById("email").textContent=user.email||"Admin";
+  await muatKampanye();
+
+ }catch(error){
+  pesan.textContent="Gagal memuat data: "+error.message;
+ }finally{
+  sedangMemuat=false;
+ }
+});
+
+document.getElementById("keluar").onclick=async()=>{
+ await signOut(auth);
+ location.href="index.html";
+};
+</script>
+</body>
+</html>

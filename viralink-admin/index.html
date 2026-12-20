@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ViraLink Admin</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ min-height:100vh;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ padding:20px;
+ font-family:Arial,sans-serif;
+ background:linear-gradient(135deg,#171b36,#5142a8,#3985f6);
+ color:#17213d
+}
+.card{
+ width:100%;
+ max-width:390px;
+ background:white;
+ padding:30px 24px;
+ border-radius:22px;
+ box-shadow:0 15px 45px #0003
+}
+.logo{
+ width:65px;height:65px;
+ margin:auto;
+ display:grid;
+ place-items:center;
+ border-radius:18px;
+ background:#eeeaff;
+ color:#6554e8;
+ font-size:30px
+}
+h2{text-align:center;margin:16px 0 5px}
+.sub{text-align:center;color:#8990a5;font-size:13px;margin-bottom:25px}
+label{font-size:13px;font-weight:bold}
+input{
+ width:100%;padding:14px;
+ margin:8px 0 17px;
+ border:1px solid #ddd;
+ border-radius:10px;
+ font-size:15px
+}
+button{
+ width:100%;padding:15px;
+ border:0;border-radius:11px;
+ background:#6554e8;color:white;
+ font-weight:bold;font-size:15px
+}
+button:disabled{opacity:.6}
+#pesan{text-align:center;font-size:13px;line-height:1.5;margin-top:16px}
+.catatan{text-align:center;color:#9298aa;font-size:11px;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="card">
+ <div class="logo">🛡️</div>
+ <h2>ViraLink Admin</h2>
+ <p class="sub">Panel pengelolaan khusus pemilik</p>
+
+ <form id="formLogin">
+  <label>Email Admin</label>
+  <input id="email" type="email" placeholder="Masukkan email" required>
+
+  <label>Password</label>
+  <input id="password" type="password" placeholder="Masukkan password" required>
+
+  <button id="tombol" type="submit">Masuk ke Admin</button>
+ </form>
+
+ <p id="pesan"></p>
+ <p class="catatan">Akses terbatas untuk administrator resmi ViraLink.</p>
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {
+ signInWithEmailAndPassword,
+ onAuthStateChanged,
+ signOut
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {
+ doc,getDoc
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const pesan=document.getElementById("pesan");
+const form=document.getElementById("formLogin");
+const tombol=document.getElementById("tombol");
+
+let sedangLogin=false;
+
+async function periksaAdmin(user){
+ const hasil=await getDoc(doc(db,"admins",user.uid));
+ if(!hasil.exists() || hasil.data().aktif!==true){
+  const status = hasil.exists()
+    ? String(hasil.data().aktif)
+    : "dokumen tidak ditemukan";
+  await signOut(auth);
+  throw new Error("Admin tidak aktif. UID akun: "+user.uid+" | Status dokumen: "+status);
+ }
+ return true;
+}
+
+onAuthStateChanged(auth,async(user)=>{
+ if(!user || sedangLogin) return;
+ try{
+  await periksaAdmin(user);
+  location.href="dashboard.html";
+ }catch(error){
+  pesan.textContent=error.message;
+ }
+});
+
+form.addEventListener("submit",async(e)=>{
+ e.preventDefault();
+ sedangLogin=true;
+ tombol.disabled=true;
+ pesan.textContent="Memeriksa akun...";
+
+ try{
+  const email=document.getElementById("email").value.trim();
+  const password=document.getElementById("password").value;
+  const hasil=await signInWithEmailAndPassword(auth,email,password);
+
+  await periksaAdmin(hasil.user);
+
+  pesan.textContent="Login berhasil.";
+  location.href="dashboard.html";
+ }catch(error){
+  pesan.textContent=error.message;
+ }finally{
+  tombol.disabled=false;
+  sedangLogin=false;
+ }
+});
+</script>
+</body>
+</html>

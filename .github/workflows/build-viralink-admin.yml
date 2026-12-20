@@ -1,0 +1,42 @@
+name: Build ViraLink Admin APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'viralink-admin-android/**'
+      - '.github/workflows/build-viralink-admin.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ambil kode proyek
+        uses: actions/checkout@v4
+
+      - name: Siapkan Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Siapkan Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build APK
+        run: gradle -p viralink-admin-android assembleRelease
+
+      - name: Simpan APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ViraLink-Admin-APK
+          path: viralink-admin-android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

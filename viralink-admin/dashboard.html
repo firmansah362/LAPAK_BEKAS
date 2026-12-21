@@ -51,6 +51,14 @@ footer{text-align:center;padding:25px;color:#9298aa;font-size:12px}
 <div class="label">Disetujui</div>
 <div class="number" id="disetujui">0</div>
 </div>
+<div class="card">
+<div class="label">Ditolak</div>
+<div class="number" id="ditolak">0</div>
+</div>
+<div class="card">
+<div class="label">Total Anggaran Kampanye</div>
+<div class="number" id="totalAnggaran">Rp0</div>
+</div>
 </div>
 
 <div class="card">
@@ -61,6 +69,7 @@ footer{text-align:center;padding:25px;color:#9298aa;font-size:12px}
 <option value="semua">Semua Kampanye</option>
 <option value="menunggu_pemeriksaan">Menunggu Pemeriksaan</option>
 <option value="disetujui">Disetujui</option>
+<option value="ditolak">Ditolak</option>
 </select>
 <div id="daftar"></div>
 </div>
@@ -78,7 +87,7 @@ import {
  onAuthStateChanged,signOut
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
- doc,getDoc,collection,getDocs,query,orderBy
+ doc,getDoc,collection,onSnapshot,query,orderBy
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const pesan=document.getElementById("pesan");
@@ -131,29 +140,41 @@ function tampilkanKampanye(){
 document.getElementById("cari").addEventListener("input",tampilkanKampanye);
 document.getElementById("filter").addEventListener("change",tampilkanKampanye);
 
-async function muatKampanye(){
+function muatKampanye(){
  const q=query(collection(db,"campaigns"),orderBy("createdAt","desc"));
- const hasil=await getDocs(q);
- let menunggu=0;
- let disetujui=0;
 
- document.getElementById("total").textContent=hasil.size;
- semuaKampanye=[];
+ onSnapshot(q,(hasil)=>{
+  let menunggu=0;
+  let disetujui=0;
+  let ditolak=0;
+  let totalAnggaran=0;
 
- hasil.forEach(dok=>{
-  const data=dok.data();
-  if(data.status==="menunggu_pemeriksaan") menunggu++;
-  if(data.status==="disetujui") disetujui++;
-  semuaKampanye.push({id:dok.id,data});
+  document.getElementById("total").textContent=hasil.size;
+  semuaKampanye=[];
+
+  hasil.forEach(dok=>{
+   const data=dok.data();
+   if(data.status==="menunggu_pemeriksaan") menunggu++;
+   if(data.status==="disetujui") disetujui++;
+   if(data.status==="ditolak") ditolak++;
+   totalAnggaran+=Number(data.anggaran||0);
+   semuaKampanye.push({id:dok.id,data});
+  });
+
+  document.getElementById("menunggu").textContent=menunggu;
+  document.getElementById("disetujui").textContent=disetujui;
+  document.getElementById("ditolak").textContent=ditolak;
+  document.getElementById("totalAnggaran").textContent=
+   "Rp"+totalAnggaran.toLocaleString("id-ID");
+
+  tampilkanKampanye();
+
+  pesan.textContent=hasil.empty
+   ?"Belum ada kampanye."
+   :"Berhasil memuat "+hasil.size+" kampanye.";
+ },error=>{
+  pesan.textContent="Gagal memperbarui data: "+error.message;
  });
-
- document.getElementById("menunggu").textContent=menunggu;
- document.getElementById("disetujui").textContent=disetujui;
- tampilkanKampanye();
-
- pesan.textContent=hasil.empty
-  ?"Belum ada kampanye."
-  :"Berhasil memuat "+hasil.size+" kampanye.";
 }
 
 onAuthStateChanged(auth,async(user)=>{

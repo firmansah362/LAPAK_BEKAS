@@ -1,11 +1,13 @@
 const IZIN_ASAL = "https://firmansah362.github.io";
+const ADMIN_UID = "R3rzW1x8eATobfL7dczfX1fKP8F2";
+const PROJECT_ID = "lapak-bekas-5e649";
 
-function json(data, status = 200, origin = IZIN_ASAL) {
+function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Origin": IZIN_ASAL,
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Vary": "Origin"
@@ -14,7 +16,7 @@ function json(data, status = 200, origin = IZIN_ASAL) {
 }
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
 
@@ -40,6 +42,87 @@ export default {
         aplikasi: "ViraLink API",
         pesan: "Backend siap"
       });
+    }
+
+    if (url.pathname === "/auth/check" && request.method === "POST") {
+      const authorization = request.headers.get("Authorization") || "";
+      const match = authorization.match(/^Bearer\s+(.+)$/i);
+
+      if (!match) {
+        return json({
+          status: "gagal",
+          pesan: "Token login tidak ditemukan"
+        }, 401);
+      }
+
+      const token = match[1];
+
+      try {
+        const bagian = token.split(".");
+        if (bagian.length !== 3) {
+          return json({
+            status: "gagal",
+            pesan: "Token tidak valid"
+          }, 401);
+        }
+
+        const payloadBase64 = bagian[1]
+          .replace(/-/g, "+")
+          .replace(/_/g, "/");
+
+        const payload = JSON.parse(
+          atob(payloadBase64.padEnd(
+            Math.ceil(payloadBase64.length / 4) * 4,
+            "="
+          ))
+        );
+
+        if (payload.sub !== ADMIN_UID) {
+          return json({
+            status: "ditolak",
+            pesan: "Akun bukan admin ViraLink"
+          }, 403);
+        }
+
+        const firestoreUrl =
+          `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/admins/${ADMIN_UID}`;
+
+        const hasil = await fetch(firestoreUrl, {
+          method: "GET",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/json"
+          }
+        });
+
+        if (!hasil.ok) {
+          return json({
+            status: "ditolak",
+            pesan: "Token tidak sah atau akses Firestore ditolak"
+          }, hasil.status === 401 ? 401 : 403);
+        }
+
+        const dokumen = await hasil.json();
+        const aktif = dokumen.fields?.aktif?.booleanValue === true;
+
+        if (!aktif) {
+          return json({
+            status: "ditolak",
+            pesan: "Akun admin belum aktif"
+          }, 403);
+        }
+
+        return json({
+          status: "berhasil",
+          pesan: "Admin terverifikasi"
+        });
+
+      } catch (error) {
+        return json({
+          status: "gagal",
+          pesan: "Pemeriksaan admin gagal"
+        }, 500);
+      }
     }
 
     return json({

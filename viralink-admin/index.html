@@ -94,14 +94,25 @@ const tombol=document.getElementById("tombol");
 let sedangLogin=false;
 
 async function periksaAdmin(user){
- const hasil=await getDoc(doc(db,"admins",user.uid));
- if(!hasil.exists() || hasil.data().aktif!==true){
-  const status = hasil.exists()
-    ? String(hasil.data().aktif)
-    : "dokumen tidak ditemukan";
+ const token = await user.getIdToken();
+
+ const respons = await fetch(
+  "https://viralink-api.firmansahisa787.workers.dev/auth/check",
+  {
+   method: "POST",
+   headers: {
+    "Authorization": "Bearer " + token
+   }
+  }
+ );
+
+ const data = await respons.json();
+
+ if(!respons.ok || data.status !== "berhasil"){
   await signOut(auth);
-  throw new Error("Admin tidak aktif. UID akun: "+user.uid+" | Status dokumen: "+status);
+  throw new Error(data.pesan || "Pemeriksaan admin gagal.");
  }
+
  return true;
 }
 

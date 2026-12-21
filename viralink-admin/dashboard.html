@@ -39,9 +39,10 @@ footer{text-align:center;padding:25px;color:#9298aa;font-size:12px}
 </div>
 
 <div class="cards">
-<div class="card">
+<div class="card" onclick="location.href='daftar.html'" style="cursor:pointer">
 <div class="label">Total Kampanye</div>
 <div class="number" id="total">0</div>
+<div class="info">Sentuh untuk melihat semua kampanye →</div>
 </div>
 <div class="card">
 <div class="label">Menunggu Pemeriksaan</div>
@@ -53,18 +54,7 @@ footer{text-align:center;padding:25px;color:#9298aa;font-size:12px}
 </div>
 </div>
 
-<div class="card">
-<h3>Daftar Semua Kampanye</h3>
-<p id="pesan">Memuat kampanye...</p>
-<input id="cari" type="search" placeholder="Cari nama kampanye..." style="width:100%;padding:13px;border:1px solid #ddd;border-radius:10px;margin:10px 0">
-<select id="filter" style="width:100%;padding:13px;border:1px solid #ddd;border-radius:10px;margin-bottom:15px">
-<option value="semua">Semua Kampanye</option>
-<option value="menunggu_pemeriksaan">Menunggu Pemeriksaan</option>
-<option value="disetujui">Disetujui</option>
-<option value="ditolak">Ditolak</option>
-</select>
-<div id="daftar"></div>
-</div>
+<p id="pesan">Memuat data kampanye...</p>
 
 <div class="card">
 <button id="keluar">Keluar dari Admin</button>
@@ -83,81 +73,27 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const pesan=document.getElementById("pesan");
-const daftar=document.getElementById("daftar");
 let sedangMemuat=false;
-let semuaKampanye=[];
-
-function tampilkanKampanye(){
- const cari=document.getElementById("cari").value.toLowerCase();
- const filter=document.getElementById("filter").value;
- daftar.innerHTML="";
-
- const hasil=semuaKampanye.filter(item=>{
-  const cocokNama=(item.data.nama||"").toLowerCase().includes(cari);
-  const cocokStatus=filter==="semua" || item.data.status===filter;
-  return cocokNama && cocokStatus;
- });
-
- hasil.forEach(item=>{
-  const data=item.data;
-  const elemen=document.createElement("div");
-  elemen.className="campaign";
-
-  const nama=document.createElement("strong");
-  nama.textContent=data.nama||"Tanpa nama";
-
-  const status=document.createElement("div");
-  status.className="status";
-  status.textContent=data.status||"Status tidak diketahui";
-
-  const info=document.createElement("p");
-  info.className="info";
-  info.textContent="Anggaran promosi: Rp"+Number(data.anggaran||0).toLocaleString("id-ID")+
-   " | Imbalan: Rp"+Number(data.rewardPerTugas||0).toLocaleString("id-ID")+
-   " | Kuota: "+Number(data.kuota||0)+" tugas";
-
-  const tombol=document.createElement("button");
-  tombol.textContent="Lihat Detail";
-  tombol.onclick=()=>location.href="detail.html?id="+encodeURIComponent(item.id);
-
-  elemen.append(nama,status,info,tombol);
-  daftar.appendChild(elemen);
- });
-
- if(hasil.length===0){
-  daftar.textContent="Tidak ada kampanye yang cocok.";
- }
-}
-
-document.getElementById("cari").addEventListener("input",tampilkanKampanye);
-document.getElementById("filter").addEventListener("change",tampilkanKampanye);
 
 function muatKampanye(){
  const q=query(collection(db,"campaigns"),orderBy("createdAt","desc"));
 
  onSnapshot(q,(hasil)=>{
   let menunggu=0;
-  let disetujui=0;
-  let ditolak=0;
   let totalAnggaran=0;
 
   document.getElementById("total").textContent=hasil.size;
-  semuaKampanye=[];
 
   hasil.forEach(dok=>{
    const data=dok.data();
    if(data.status==="menunggu_pemeriksaan") menunggu++;
-   if(data.status==="disetujui") disetujui++;
-   if(data.status==="ditolak") ditolak++;
    totalAnggaran+=Number(data.anggaran||0);
-   semuaKampanye.push({id:dok.id,data});
   });
 
   document.getElementById("menunggu").textContent=menunggu;
   document.getElementById("totalAnggaran").textContent=
    "Rp"+totalAnggaran.toLocaleString("id-ID");
 
-  tampilkanKampanye();
 
   pesan.textContent=hasil.empty
    ?"Belum ada kampanye."

@@ -92,8 +92,17 @@ onAuthStateChanged(auth,async(user)=>{
   const data=hasil.data();
   pesan.textContent="Detail kampanye berhasil dimuat.";
 
+  let namaPengiklan = "Nama tidak ditemukan";
+  if (data.pengiklanUid) {
+    const profil = await getDoc(doc(db,"users",data.pengiklanUid));
+    if (profil.exists()) {
+      namaPengiklan = profil.data().nama || "Nama tidak tersedia";
+    }
+  }
+
   tambah("Nama Kampanye",data.nama);
   tambah("Deskripsi",data.deskripsi);
+  tambah("Nama Pengiklan",namaPengiklan);
   tambah("UID Pengiklan",data.pengiklanUid);
   tambah("Anggaran Promosi",rupiah(data.anggaran));
   tambah("Biaya Layanan",rupiah(data.biayaLayanan));

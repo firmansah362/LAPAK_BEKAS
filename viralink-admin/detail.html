@@ -35,7 +35,7 @@ button{border:0;border-radius:10px;padding:13px 17px;background:#6554e8;color:wh
 <script type="module">
 import {auth,db} from "./firebase.js";
 import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import {doc,getDoc,updateDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const pesan=document.getElementById("pesan");
 const detail=document.getElementById("detail");
@@ -106,7 +106,47 @@ onAuthStateChanged(auth,async(user)=>{
   if(data.createdAt && data.createdAt.toDate){
    tanggal=data.createdAt.toDate().toLocaleString("id-ID");
   }
+
   tambah("Tanggal Dibuat",tanggal);
+
+  if(data.status === "menunggu_pemeriksaan"){
+   const area = document.createElement("div");
+   area.style.display = "flex";
+   area.style.gap = "10px";
+   area.style.flexWrap = "wrap";
+   area.style.marginTop = "20px";
+
+   async function buatTombolKeputusan(status,teks,warna){
+    const tombol = document.createElement("button");
+    tombol.textContent = teks;
+    tombol.style.background = warna;
+
+    tombol.addEventListener("click",async()=>{
+     if(!confirm("Yakin ingin mengubah status menjadi "+status+"?")) return;
+
+     tombol.disabled = true;
+     pesan.textContent = "Menyimpan perubahan...";
+
+     try{
+      await updateDoc(doc(db,"campaigns",id),{
+       status: status
+      });
+
+      pesan.textContent = "Kampanye berhasil diperbarui.";
+      location.reload();
+     }catch(error){
+      pesan.textContent = "Gagal mengubah status: "+error.message;
+      tombol.disabled = false;
+     }
+    });
+
+    area.appendChild(tombol);
+   }
+
+   await buatTombolKeputusan("disetujui","Setujui","#16834a");
+   await buatTombolKeputusan("ditolak","Tolak","#c0392b");
+   detail.appendChild(area);
+  }
 
  }catch(error){
   pesan.textContent="Gagal memuat detail: "+error.message;

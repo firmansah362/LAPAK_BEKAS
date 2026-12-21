@@ -24,6 +24,15 @@ button{border:0;border-radius:10px;padding:12px 17px;background:#6554e8;color:wh
 button:active{opacity:.8}
 #pesan{font-size:13px;color:#777;line-height:1.6}
 .kembali{width:100%;margin-bottom:20px}
+
+.ringkasan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.ringkasan-item{background:white;padding:12px;border-radius:11px;box-shadow:0 3px 12px #00000008}
+.ringkasan-item strong{display:block;font-size:20px;margin-bottom:4px}
+.ringkasan-item span{font-size:11px;font-weight:bold}
+.r-total strong,.r-total span{color:#6554e8}
+.r-menunggu strong,.r-menunggu span{color:#946200}
+.r-disetujui strong,.r-disetujui span{color:#16733b}
+.r-ditolak strong,.r-ditolak span{color:#b42318}
 </style>
 </head>
 <body>
@@ -32,6 +41,13 @@ button:active{opacity:.8}
 <p>Pemeriksaan dan pengelolaan kampanye ViraLink</p>
 </header>
 <main>
+
+<div class="ringkasan">
+<div class="ringkasan-item r-total"><strong id="jumlahTotal">0</strong><span>Total Kampanye</span></div>
+<div class="ringkasan-item r-menunggu"><strong id="jumlahMenunggu">0</strong><span>Menunggu Pemeriksaan</span></div>
+<div class="ringkasan-item r-disetujui"><strong id="jumlahDisetujui">0</strong><span>Disetujui</span></div>
+<div class="ringkasan-item r-ditolak"><strong id="jumlahDitolak">0</strong><span>Ditolak</span></div>
+</div>
 <div class="card">
 <p id="pesan">Memeriksa akun dan memuat kampanye...</p>
 <div id="daftar"></div>
@@ -66,8 +82,16 @@ onAuthStateChanged(auth,async(user)=>{
   onSnapshot(q,(hasil)=>{
    daftar.innerHTML="";
 
+   let menunggu=0;
+   let disetujui=0;
+   let ditolak=0;
+
    hasil.forEach(dok=>{
     const data=dok.data();
+
+    if(data.status==="menunggu_pemeriksaan") menunggu++;
+    if(data.status==="disetujui") disetujui++;
+    if(data.status==="ditolak") ditolak++;
     const elemen=document.createElement("div");
     elemen.className="campaign";
 
@@ -104,6 +128,11 @@ onAuthStateChanged(auth,async(user)=>{
     elemen.append(nama,status,info,tombol);
     daftar.appendChild(elemen);
    });
+
+   document.getElementById("jumlahTotal").textContent=hasil.size;
+   document.getElementById("jumlahMenunggu").textContent=menunggu;
+   document.getElementById("jumlahDisetujui").textContent=disetujui;
+   document.getElementById("jumlahDitolak").textContent=ditolak;
 
    pesan.textContent=hasil.empty
     ?"Belum ada kampanye."

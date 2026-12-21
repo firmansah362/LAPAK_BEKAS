@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard Promotor - ViraLink</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6ff;font-family:Arial;color:#17213d}
+header{background:linear-gradient(120deg,#6554e8,#3985f6);color:white;padding:22px}
+header h2{margin:0 0 8px}
+main{max-width:650px;margin:auto;padding:20px}
+.card{background:white;padding:20px;border-radius:17px;margin-bottom:15px;box-shadow:0 5px 20px #17213d0c}
+.saldo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.nilai{font-size:25px;font-weight:bold;color:#6554e8;margin-top:10px}
+.label{font-size:13px;color:#75809a}
+button{border:0;border-radius:10px;padding:12px 18px;background:#6554e8;color:white;font-weight:bold}
+footer{text-align:center;color:#75809a;padding:20px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<h2>ViraLink</h2>
+<div>Dashboard Promotor</div>
+</header>
+
+<main>
+<div class="card">
+<div class="label">Selamat datang</div>
+<h2 id="nama">Memuat...</h2>
+<div class="label" id="email"></div>
+</div>
+
+<div class="saldo">
+<div class="card">
+<div class="label">Saldo tersedia</div>
+<div class="nilai">Rp0</div>
+</div>
+<div class="card">
+<div class="label">Saldo tertunda</div>
+<div class="nilai">Rp0</div>
+</div>
+</div>
+
+<div class="card">
+<h3>Tugas Promosi</h3>
+<p>Lihat kampanye dan tugas promosi yang tersedia.</p>
+<button onclick="location.href='tugas.html'">Lihat Daftar Tugas</button>
+</div>
+
+<div class="card">
+<h3>Riwayat Tugas</h3>
+<p>Belum ada riwayat tugas.</p>
+</div>
+
+<div class="card">
+<h3>Penarikan</h3>
+<p>Saldo minimum penarikan Rp10.000.</p>
+<p>Fitur penarikan akan tersedia setelah sistem pembayaran disiapkan.</p>
+</div>
+
+<div class="card">
+<button id="keluar">Keluar</button>
+</div>
+</main>
+
+<footer>© 2026 ViraLink</footer>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+onAuthStateChanged(auth,async(user)=>{
+if(!user){
+location.href="akun.html";
+return;
+}
+try{
+const hasil=await getDoc(doc(db,"users",user.uid));
+if(!hasil.exists()){
+alert("Profil tidak ditemukan.");
+await signOut(auth);
+location.href="akun.html";
+return;
+}
+const data=hasil.data();
+if(data.role!=="promotor"){
+alert("Halaman ini khusus promotor.");
+location.href="akun.html";
+return;
+}
+document.getElementById("nama").textContent=data.nama;
+document.getElementById("email").textContent=user.email;
+}catch(error){
+alert("Gagal memuat profil: "+error.message);
+}
+});
+
+document.getElementById("keluar").onclick=async()=>{
+await signOut(auth);
+location.href="akun.html";
+};
+</script>
+</body>
+</html>

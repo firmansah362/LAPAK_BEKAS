@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buat Kampanye - ViraLink</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6ff;font-family:Arial;color:#17213d}
+header{background:linear-gradient(120deg,#6554e8,#3985f6);color:white;padding:22px}
+main{max-width:600px;margin:auto;padding:18px}
+.card{background:white;padding:20px;border-radius:16px;margin-bottom:16px}
+input,textarea{width:100%;padding:13px;margin:8px 0 16px;border:1px solid #ddd;border-radius:10px;font-size:15px}
+textarea{min-height:110px}
+label{font-weight:bold;font-size:14px}
+button{border:0;border-radius:10px;padding:13px 18px;background:#6554e8;color:white;font-weight:bold;width:100%;margin-top:8px}
+.kembali{background:#e9e7f8;color:#5140a8}
+.info{background:#f0edff;padding:14px;border-radius:10px;margin:12px 0}
+.baris{display:flex;justify-content:space-between;gap:10px;margin:13px 0}
+#total{font-size:25px;color:#6554e8;font-weight:bold}
+#pesan{font-size:14px;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+<h2>Buat Kampanye</h2>
+<p>Pasang promosi dan tentukan anggaranmu.</p>
+</header>
+<main>
+<div class="card">
+<form id="formKampanye">
+
+<label>Nama kampanye</label>
+<input id="nama" maxlength="80" required placeholder="Contoh: Promosi produk baru">
+
+<label>Deskripsi tugas</label>
+<textarea id="deskripsi" maxlength="1000" required placeholder="Jelaskan tugas yang harus dilakukan promotor"></textarea>
+
+<label>Anggaran promosi (rupiah)</label>
+<input id="anggaran" type="number" min="10000" step="500" required placeholder="Minimal Rp10.000">
+
+<div class="info">
+<div class="baris">
+<span>Imbalan per tugas</span>
+<strong>Rp500</strong>
+</div>
+<div class="baris">
+<span>Kuota tugas otomatis</span>
+<strong id="kuota">0 tugas</strong>
+</div>
+<div class="baris">
+<span>Anggaran promosi</span>
+<strong id="nilaiAnggaran">Rp0</strong>
+</div>
+<div class="baris">
+<span>Biaya layanan (5%)</span>
+<strong id="biaya">Rp0</strong>
+</div>
+<hr>
+<div class="baris">
+<strong>Total pembayaran</strong>
+<strong id="total">Rp0</strong>
+</div>
+</div>
+
+<p style="font-size:12px;color:#777">
+Biaya layanan ditambahkan di luar anggaran promosi. Dana imbalan promotor tidak dipotong.
+</p>
+
+<button type="button" id="tombolSimulasi">Hitung Tagihan</button>
+<button type="submit">Ajukan Kampanye</button>
+</form>
+
+<p id="pesan"></p>
+<button class="kembali" onclick="location.href='pengiklan.html'">Kembali ke Dashboard</button>
+</div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {doc,getDoc,collection,addDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const form=document.getElementById("formKampanye");
+const pesan=document.getElementById("pesan");
+const anggaranInput=document.getElementById("anggaran");
+let pengguna=null;
+let hasilSimulasi=null;
+
+const rupiah=(angka)=>"Rp"+angka.toLocaleString("id-ID");
+
+function hitung(){
+const anggaran=Number(anggaranInput.value)||0;
+const valid=Number.isSafeInteger(anggaran)&&anggaran>=10000&&anggaran%500===0;
+const kuota=valid?anggaran/500:0;
+const biaya=valid?anggaran*0.05:0;
+const total=anggaran+biaya;
+
+document.getElementById("kuota").textContent=kuota.toLocaleString("id-ID")+" tugas";
+document.getElementById("nilaiAnggaran").textContent=rupiah(anggaran);
+document.getElementById("biaya").textContent=rupiah(biaya);
+document.getElementById("total").textContent=rupiah(total);
+}
+anggaranInput.addEventListener("input",()=>{
+hasilSimulasi=null;
+pesan.textContent="Anggaran berubah. Hitung ulang tagihan sebelum mengajukan kampanye.";
+hitung();
+});
+
+document.getElementById("tombolSimulasi").addEventListener("click",async()=>{
+const anggaran=Number(anggaranInput.value);
+if(!Number.isSafeInteger(anggaran)||anggaran<10000||anggaran%500!==0){
+pesan.textContent="Anggaran minimal Rp10.000 dan harus kelipatan Rp500.";
+return;
+}
+if(!pengguna){
+pesan.textContent="Akun belum siap. Muat ulang halaman.";
+return;
+}
+
+const tombol=document.getElementById("tombolSimulasi");
+tombol.disabled=true;
+tombol.textContent="Menghitung...";
+pesan.textContent="Meminta simulasi tagihan ke server...";
+
+try{
+const token=await pengguna.getIdToken();
+const response=await fetch("https://viralink-api.firmansahisa787.workers.dev/billing/preview",{
+method:"POST",
+headers:{
+"Content-Type":"application/json",
+"Authorization":"Bearer "+token
+},
+body:JSON.stringify({anggaran})
+});
+const hasil=await response.json();
+
+if(!response.ok||hasil.status!=="berhasil"){
+throw new Error(hasil.pesan||"Simulasi tagihan gagal.");
+}
+
+hasilSimulasi=hasil;
+document.getElementById("biaya").textContent=rupiah(hasil.biayaLayanan);
+document.getElementById("total").textContent=rupiah(hasil.totalTagihan);
+pesan.textContent="Simulasi berhasil. Belum ada pembayaran yang dibuat.";
+}catch(error){
+hasilSimulasi=null;
+pesan.textContent="Gagal menghitung tagihan: "+error.message;
+}finally{
+tombol.disabled=false;
+tombol.textContent="Hitung Tagihan";
+}
+});
+
+onAuthStateChanged(auth,async(user)=>{
+if(!user){
+location.href="akun.html";
+return;
+}
+try{
+const profil=await getDoc(doc(db,"users",user.uid));
+if(!profil.exists()||profil.data().role!=="pengiklan"){
+alert("Halaman ini khusus pengiklan.");
+location.href="akun.html";
+return;
+}
+pengguna=user;
+}catch(error){
+pesan.textContent="Gagal memeriksa akun: "+error.message;
+}
+});
+
+form.addEventListener("submit",async(e)=>{
+e.preventDefault();
+
+if(!pengguna){
+pesan.textContent="Akun belum siap. Muat ulang halaman.";
+return;
+}
+
+const nama=document.getElementById("nama").value.trim();
+const deskripsi=document.getElementById("deskripsi").value.trim();
+const anggaran=Number(anggaranInput.value);
+
+if(!nama||!deskripsi||!Number.isSafeInteger(anggaran)||anggaran<10000||anggaran%500!==0){
+pesan.textContent="Anggaran minimal Rp10.000 dan harus kelipatan Rp500.";
+return;
+}
+
+if(!hasilSimulasi||hasilSimulasi.anggaran!==anggaran){
+pesan.textContent="Silakan hitung tagihan terlebih dahulu sebelum mengajukan kampanye.";
+return;
+}
+
+const rewardPerTugas=500;
+const kuota=anggaran/rewardPerTugas;
+const biayaLayanan=hasilSimulasi.biayaLayanan;
+const totalTagihan=hasilSimulasi.totalTagihan;
+
+pesan.textContent="Mengirim pengajuan...";
+try{
+await addDoc(collection(db,"campaigns"),{
+nama,
+deskripsi,
+anggaran,
+rewardPerTugas,
+kuota,
+biayaLayanan,
+totalTagihan,
+pengiklanUid:pengguna.uid,
+status:"menunggu_pemeriksaan",
+createdAt:serverTimestamp()
+});
+pesan.textContent="Pengajuan berhasil dikirim dan menunggu pemeriksaan admin. Tagihan masih berupa simulasi dan belum dibayar.";
+form.reset();
+hitung();
+}catch(error){
+pesan.textContent="Pengajuan belum dapat disimpan. Aturan keamanan database perlu diperbarui terlebih dahulu. ("+error.code+")";
+}
+});
+hitung();
+</script>
+</body>
+</html>

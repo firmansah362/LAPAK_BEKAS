@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Akun ViraLink</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:25px 16px;background:#f2f3ff;font-family:Arial;color:#17213d}
+.card{max-width:420px;margin:35px auto;background:white;padding:25px;border-radius:20px;box-shadow:0 8px 30px #0001}
+h2{text-align:center;color:#6554e8}
+input,select,button{width:100%;padding:14px;margin:9px 0;border:1px solid #ddd;border-radius:10px;font-size:15px}
+button{background:#6554e8;color:white;border:0;font-weight:bold}
+.ganti{text-align:center;color:#6554e8;cursor:pointer;margin-top:18px}
+#pesan{text-align:center;font-size:14px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="card">
+<h2>ViraLink</h2>
+
+<div id="daftar">
+<h3>Buat Akun</h3>
+<form id="formDaftar">
+<input id="nama" placeholder="Nama lengkap" required>
+<input id="emailDaftar" type="email" placeholder="Alamat email" required>
+<input id="passwordDaftar" type="password" placeholder="Password (minimal 6 karakter)" minlength="6" required>
+<select id="peran" required>
+<option value="">Pilih peran</option>
+<option value="promotor">Promotor</option>
+<option value="pengiklan">Pengiklan</option>
+</select>
+<button type="submit">Daftar Sekarang</button>
+</form>
+<p class="ganti" id="keLogin">Sudah punya akun? Login</p>
+</div>
+
+<div id="login" hidden>
+<h3>Masuk Akun</h3>
+<form id="formLogin">
+<input id="emailLogin" type="email" placeholder="Alamat email" required>
+<input id="passwordLogin" type="password" placeholder="Password" required>
+<button type="submit">Login</button>
+</form>
+<p class="ganti" id="keDaftar">Belum punya akun? Daftar</p>
+</div>
+
+<p id="pesan"></p>
+</div>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {
+createUserWithEmailAndPassword,
+signInWithEmailAndPassword
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {
+doc,setDoc,getDoc,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const pesan=document.getElementById("pesan");
+const daftar=document.getElementById("daftar");
+const login=document.getElementById("login");
+
+document.getElementById("keLogin").onclick=()=>{
+daftar.hidden=true;login.hidden=false;pesan.textContent="";
+};
+document.getElementById("keDaftar").onclick=()=>{
+login.hidden=true;daftar.hidden=false;pesan.textContent="";
+};
+
+document.getElementById("formDaftar").onsubmit=async(e)=>{
+e.preventDefault();
+pesan.textContent="Sedang membuat akun...";
+try{
+const nama=document.getElementById("nama").value.trim();
+const email=document.getElementById("emailDaftar").value.trim();
+const password=document.getElementById("passwordDaftar").value;
+const role=document.getElementById("peran").value;
+
+const hasil=await createUserWithEmailAndPassword(auth,email,password);
+await setDoc(doc(db,"users",hasil.user.uid),{
+nama,email,role,createdAt:serverTimestamp()
+});
+pesan.textContent="Pendaftaran berhasil! Silakan login.";
+e.target.reset();
+daftar.hidden=true;login.hidden=false;
+}catch(error){
+pesan.textContent="Gagal: "+error.message;
+}
+};
+
+document.getElementById("formLogin").onsubmit=async(e)=>{
+e.preventDefault();
+pesan.textContent="Sedang masuk...";
+try{
+const email=document.getElementById("emailLogin").value.trim();
+const password=document.getElementById("passwordLogin").value;
+const hasil=await signInWithEmailAndPassword(auth,email,password);
+const profil=await getDoc(doc(db,"users",hasil.user.uid));
+if(!profil.exists()){
+pesan.textContent="Akun masuk, tetapi profil belum ditemukan.";
+return;
+}
+const data=profil.data();
+pesan.textContent="Login berhasil! Mengarahkan ke dashboard...";
+if(data.role==="promotor"){
+location.href="dashboard.html";
+}else if(data.role==="pengiklan"){
+location.href="pengiklan.html";
+}else{
+pesan.textContent="Peran akun tidak dikenal.";
+}
+}catch(error){
+pesan.textContent="Gagal login: "+error.message;
+}
+};
+</script>
+</body>
+</html>

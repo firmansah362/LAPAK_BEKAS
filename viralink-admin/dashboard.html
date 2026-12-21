@@ -48,14 +48,6 @@ footer{text-align:center;padding:25px;color:#9298aa;font-size:12px}
 <div class="number" id="menunggu">0</div>
 </div>
 <div class="card">
-<div class="label">Disetujui</div>
-<div class="number" id="disetujui">0</div>
-</div>
-<div class="card">
-<div class="label">Ditolak</div>
-<div class="number" id="ditolak">0</div>
-</div>
-<div class="card">
 <div class="label">Total Anggaran Kampanye</div>
 <div class="number" id="totalAnggaran">Rp0</div>
 </div>
@@ -162,8 +154,6 @@ function muatKampanye(){
   });
 
   document.getElementById("menunggu").textContent=menunggu;
-  document.getElementById("disetujui").textContent=disetujui;
-  document.getElementById("ditolak").textContent=ditolak;
   document.getElementById("totalAnggaran").textContent=
    "Rp"+totalAnggaran.toLocaleString("id-ID");
 

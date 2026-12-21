@@ -49,6 +49,14 @@ footer{text-align:center;padding:25px;color:#9298aa;font-size:12px}
 <div class="number" id="menunggu">0</div>
 </div>
 <div class="card">
+<div class="label">Kampanye Disetujui</div>
+<div class="number" id="disetujui">0</div>
+</div>
+<div class="card">
+<div class="label">Kampanye Ditolak</div>
+<div class="number" id="ditolak">0</div>
+</div>
+<div class="card">
 <div class="label">Total Anggaran Kampanye</div>
 <div class="number" id="totalAnggaran">Rp0</div>
 </div>
@@ -80,6 +88,8 @@ function muatKampanye(){
 
  onSnapshot(q,(hasil)=>{
   let menunggu=0;
+  let disetujui=0;
+  let ditolak=0;
   let totalAnggaran=0;
 
   document.getElementById("total").textContent=hasil.size;
@@ -87,10 +97,14 @@ function muatKampanye(){
   hasil.forEach(dok=>{
    const data=dok.data();
    if(data.status==="menunggu_pemeriksaan") menunggu++;
+   if(data.status==="disetujui") disetujui++;
+   if(data.status==="ditolak") ditolak++;
    totalAnggaran+=Number(data.anggaran||0);
   });
 
   document.getElementById("menunggu").textContent=menunggu;
+  document.getElementById("disetujui").textContent=disetujui;
+  document.getElementById("ditolak").textContent=ditolak;
   document.getElementById("totalAnggaran").textContent=
    "Rp"+totalAnggaran.toLocaleString("id-ID");
 

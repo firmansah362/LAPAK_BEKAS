@@ -20,7 +20,7 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
 
-    if (origin !== IZIN_ASAL) {
+    if (origin !== IZIN_ASAL && !(url.pathname === "/health" && request.method === "GET" && !origin)) {
       return json({ status: "ditolak", pesan: "Asal tidak diizinkan" }, 403);
     }
 

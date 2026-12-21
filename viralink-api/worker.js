@@ -16,7 +16,7 @@ function json(data, status = 200) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
 
@@ -58,26 +58,35 @@ export default {
       const token = match[1];
 
       try {
-        const bagian = token.split(".");
-        if (bagian.length !== 3) {
+        if (!env.FIREBASE_API_KEY) {
           return json({
             status: "gagal",
-            pesan: "Token tidak valid"
+            pesan: "Konfigurasi autentikasi belum tersedia"
+          }, 500);
+        }
+
+        const verifikasi = await fetch(
+          `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_API_KEY)}`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ idToken: token })
+          }
+        );
+
+        if (!verifikasi.ok) {
+          return json({
+            status: "gagal",
+            pesan: "Token Firebase tidak valid atau sudah kedaluwarsa"
           }, 401);
         }
 
-        const payloadBase64 = bagian[1]
-          .replace(/-/g, "+")
-          .replace(/_/g, "/");
+        const akun = await verifikasi.json();
+        const pengguna = akun.users?.[0];
 
-        const payload = JSON.parse(
-          atob(payloadBase64.padEnd(
-            Math.ceil(payloadBase64.length / 4) * 4,
-            "="
-          ))
-        );
-
-        if (payload.sub !== ADMIN_UID) {
+        if (!pengguna || pengguna.localId !== ADMIN_UID) {
           return json({
             status: "ditolak",
             pesan: "Akun bukan admin ViraLink"

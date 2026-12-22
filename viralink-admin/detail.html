@@ -110,6 +110,7 @@ onAuthStateChanged(auth,async(user)=>{
   tambah("Imbalan per Tugas",rupiah(data.rewardPerTugas));
   tambah("Kuota Tugas",data.kuota);
   tambah("Status Kampanye",data.status);
+  tambah("Status Pembayaran",data.paymentStatus || "belum dibayar");
 
   let tanggal="-";
   if(data.createdAt && data.createdAt.toDate){

@@ -2,37 +2,262 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tugas Promotor - ViraLink</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f4f3fb;color:#25213b}
 header{background:linear-gradient(120deg,#6429c8,#3478e8);color:white;padding:24px 18px;border-radius:0 0 22px 22px}
 header h2{margin:0 0 8px}
-main{padding:18px;max-width:600px;margin:auto}
-.info{background:white;padding:16px;border-radius:14px;margin-bottom:16px;box-shadow:0 3px 12px #0000000d}
-.task{background:white;padding:18px;border-radius:14px;margin-bottom:14px}
-button{border:0;background:#6739cf;color:white;padding:12px 18px;border-radius:10px;font-weight:bold}
+main{padding:18px;max-width:650px;margin:auto}
+.info,.task{background:white;padding:17px;border-radius:14px;margin-bottom:15px;box-shadow:0 3px 12px #0000000d}
+.task h3{margin:0 0 9px}
+.task p{line-height:1.5}
+button{border:0;background:#6739cf;color:white;padding:12px 16px;border-radius:10px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+.secondary{background:#eee9fa;color:#44228c}
+.upload{display:block;margin-top:12px;width:100%;padding:12px;border:1px dashed #aaa;border-radius:10px}
 small{color:#777}
+.status{padding:9px;background:#f0edfa;border-radius:8px;margin:10px 0}
+#pesan{padding:12px;border-radius:9px;margin-bottom:14px;display:none}
+.empty{text-align:center;padding:22px;color:#777}
+section h2{font-size:19px}
 </style>
 </head>
 <body>
 <header>
-<h2>Daftar Tugas</h2>
-<p>Pilih kampanye yang tersedia untuk kamu.</p>
+<h2>Daftar Tugas ViraLink</h2>
+<p>Pilih kampanye, kerjakan sesuai petunjuk, lalu kirim foto bukti.</p>
 </header>
 <main>
+<div id="pesan"></div>
 <div class="info">
-<strong>Saldo tersedia</strong>
-<h2>Rp0</h2>
-<small>Saldo akan bertambah setelah tugas disetujui.</small>
+<strong>Batas tugas harian</strong>
+<h2 id="batas">Memuat...</h2>
+<small>Maksimal 20 tugas per hari. Imbalan masuk setelah tugas disetujui.</small>
 </div>
-<div class="task">
-<h3>Belum ada tugas tersedia</h3>
-<p>Kampanye dari pengiklan akan muncul di halaman ini setelah tersedia.</p>
-<small>Imbalan ditentukan oleh kampanye.</small>
-</div>
-<button onclick="location.href='dashboard.html'">Kembali ke Dashboard</button>
+
+<section>
+<h2>Kampanye tersedia</h2>
+<div id="daftar"><div class="empty">Memuat kampanye...</div></div>
+</section>
+
+<section>
+<h2>Tugas saya</h2>
+<div id="milik"><div class="empty">Memuat tugas...</div></div>
+</section>
+
+<button class="secondary" onclick="location.href='dashboard.html'">Kembali ke Dashboard</button>
 </main>
+
+<script type="module">
+import {auth} from "./firebase.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+const API = "https://viralink-api.firmansahisa787.workers.dev";
+const daftar = document.getElementById("daftar");
+const milik = document.getElementById("milik");
+const pesan = document.getElementById("pesan");
+const batas = document.getElementById("batas");
+let pengguna = null;
+
+function tampilPesan(teks, gagal=false) {
+  pesan.style.display = "block";
+  pesan.style.background = gagal ? "#ffe9e9" : "#e8f7ed";
+  pesan.style.color = gagal ? "#9b2222" : "#176b35";
+  pesan.textContent = teks;
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+async function permintaan(path, options={}) {
+  const token = await pengguna.getIdToken();
+  const headers = new Headers(options.headers || {});
+  headers.set("Authorization", "Bearer " + token);
+  const response = await fetch(API + path, {...options,headers});
+  const data = await response.json();
+  if (!response.ok || data.status === "gagal" || data.status === "ditolak") {
+    throw new Error(data.pesan || "Permintaan gagal.");
+  }
+  return data;
+}
+
+function rupiah(angka) {
+  return "Rp" + Number(angka || 0).toLocaleString("id-ID");
+}
+
+function elemen(tag, teks, kelas) {
+  const node = document.createElement(tag);
+  if (teks !== undefined) node.textContent = teks;
+  if (kelas) node.className = kelas;
+  return node;
+}
+
+async function muatKampanye() {
+  daftar.replaceChildren(elemen("div","Memuat kampanye...","empty"));
+  const data = await permintaan("/tasks/available");
+  batas.textContent = `${data.jumlahTugasHariIni || 0}/20 tugas hari ini · Sisa ${data.sisaBatasHarian ?? 20}`;
+  daftar.replaceChildren();
+
+  if (!data.kampanye?.length) {
+    daftar.append(elemen("div","Belum ada kampanye yang tersedia saat ini.","empty"));
+    return;
+  }
+
+  for (const kampanye of data.kampanye) {
+    const kartu = elemen("div",undefined,"task");
+    kartu.append(elemen("h3",kampanye.nama || "Kampanye"));
+    kartu.append(elemen("p",kampanye.deskripsi || "Tidak ada deskripsi."));
+    kartu.append(elemen("strong",rupiah(kampanye.rewardPerTugas) + " per tugas"));
+    kartu.append(elemen("p",`Sisa kuota: ${kampanye.sisaKuota}`));
+
+    const tombol = elemen("button","Ambil Tugas");
+    tombol.onclick = async () => {
+      tombol.disabled = true;
+      tombol.textContent = "Memproses...";
+      try {
+        const hasil = await permintaan("/tasks/claim",{
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({campaignId:kampanye.id})
+        });
+        tampilPesan(hasil.pesan || "Tugas berhasil diambil.");
+        await muatSemua();
+      } catch (e) {
+        tampilPesan(e.message,true);
+        tombol.disabled = false;
+        tombol.textContent = "Ambil Tugas";
+      }
+    };
+    kartu.append(tombol);
+    daftar.append(kartu);
+  }
+}
+
+async function kompresFoto(file) {
+  if (!file.type.startsWith("image/")) throw new Error("Pilih file gambar.");
+  if (!["image/jpeg","image/png","image/webp"].includes(file.type)) {
+    throw new Error("Format foto harus JPG, PNG, atau WebP.");
+  }
+
+  const gambar = await createImageBitmap(file);
+  const kanvas = document.createElement("canvas");
+  let lebar = gambar.width;
+  let tinggi = gambar.height;
+  const batasSisi = 1600;
+  const skala = Math.min(1,batasSisi / Math.max(lebar,tinggi));
+  lebar = Math.max(1,Math.round(lebar * skala));
+  tinggi = Math.max(1,Math.round(tinggi * skala));
+  kanvas.width = lebar;
+  kanvas.height = tinggi;
+  const konteks = kanvas.getContext("2d");
+  konteks.drawImage(gambar,0,0,lebar,tinggi);
+  const ubah = kualitas => new Promise(resolve =>
+    kanvas.toBlob(resolve,"image/jpeg",kualitas)
+  );
+
+  let hasil = await ubah(0.82);
+  while (hasil && hasil.size > 1200000) {
+    if (lebar <= 700 || tinggi <= 700) break;
+    lebar = Math.max(1,Math.round(lebar * 0.85));
+    tinggi = Math.max(1,Math.round(tinggi * 0.85));
+    kanvas.width = lebar;
+    kanvas.height = tinggi;
+    const ctx = kanvas.getContext("2d");
+    ctx.drawImage(gambar,0,0,lebar,tinggi);
+    hasil = await ubah(0.68);
+  }
+
+  gambar.close();
+  if (!hasil || hasil.size > 1300000) {
+    throw new Error("Foto masih terlalu besar setelah dikompres. Pilih foto yang lebih kecil.");
+  }
+  return hasil;
+}
+
+async function kirimBukti(taskId, input, tombol) {
+  const file = input.files?.[0];
+  if (!file) return tampilPesan("Pilih foto bukti terlebih dahulu.",true);
+
+  tombol.disabled = true;
+  tombol.textContent = "Mengompres foto...";
+  try {
+    const foto = await kompresFoto(file);
+    const form = new FormData();
+    form.append("taskId",taskId);
+    form.append("foto",foto,"bukti.jpg");
+    tombol.textContent = "Mengirim bukti...";
+    const hasil = await permintaan("/tasks/submit-proof",{
+      method:"POST",
+      body:form
+    });
+    tampilPesan(hasil.pesan || "Bukti berhasil dikirim.");
+    await muatSemua();
+  } catch (e) {
+    tampilPesan(e.message,true);
+    tombol.disabled = false;
+    tombol.textContent = "Kirim Bukti";
+  }
+}
+
+async function muatTugasSaya() {
+  milik.replaceChildren(elemen("div","Memuat tugas...","empty"));
+  const data = await permintaan("/tasks/mine");
+  milik.replaceChildren();
+
+  if (!data.tugas?.length) {
+    milik.append(elemen("div","Kamu belum mengambil tugas.","empty"));
+    return;
+  }
+
+  for (const tugas of data.tugas) {
+    const kartu = elemen("div",undefined,"task");
+    kartu.append(elemen("h3","Tugas ViraLink"));
+    kartu.append(elemen("p","Imbalan: " + rupiah(tugas.reward)));
+    kartu.append(elemen("div","Status: " + tugas.status,"status"));
+
+    if (tugas.status === "diambil") {
+      kartu.append(elemen("p","Unggah foto sebagai bukti bahwa tugas sudah dikerjakan."));
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/jpeg,image/png,image/webp";
+      input.capture = "environment";
+      input.className = "upload";
+      const catatan = elemen("small","Foto akan dikompres otomatis sebelum dikirim.");
+      const tombol = elemen("button","Kirim Bukti");
+      tombol.style.marginTop = "10px";
+      tombol.onclick = () => kirimBukti(tugas.id,input,tombol);
+      kartu.append(input,catatan,tombol);
+    } else if (tugas.status === "dikirim") {
+      kartu.append(elemen("small","Bukti sudah dikirim dan menunggu pemeriksaan admin."));
+    } else if (tugas.status === "disetujui") {
+      kartu.append(elemen("small","Tugas disetujui. Menunggu proses pembayaran."));
+    } else if (tugas.status === "dibayar") {
+      kartu.append(elemen("small","Pembayaran tugas sudah dicatat."));
+    } else if (tugas.status === "ditolak") {
+      kartu.append(elemen("small","Tugas ditolak. Hubungi admin jika perlu penjelasan."));
+    }
+    milik.append(kartu);
+  }
+}
+
+async function muatSemua() {
+  try {
+    await Promise.all([muatKampanye(),muatTugasSaya()]);
+  } catch (e) {
+    tampilPesan(e.message,true);
+    daftar.replaceChildren(elemen("div","Gagal memuat kampanye.","empty"));
+    milik.replaceChildren(elemen("div","Gagal memuat tugas.","empty"));
+  }
+}
+
+onAuthStateChanged(auth,async user=>{
+  if (!user) {
+    location.href = "akun.html";
+    return;
+  }
+  pengguna = user;
+  await muatSemua();
+});
+</script>
 </body>
 </html>

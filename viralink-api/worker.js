@@ -78,6 +78,31 @@ async function verifikasiAdmin(request, env) {
   return auth;
 }
 
+
+async function verifikasiPromotor(request, env) {
+  const auth = await verifikasiToken(request, env);
+  if (!auth.ok) return auth;
+
+  const profilUrl =
+    `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/users/${auth.uid}`;
+
+  const response = await fetch(profilUrl, {
+    headers: { Authorization: `Bearer ${auth.token}` }
+  });
+
+  if (!response.ok) {
+    return { ok: false, status: 403, pesan: "Profil promotor tidak dapat diperiksa" };
+  }
+
+  const profil = await response.json();
+
+  if (profil.fields?.role?.stringValue !== "promotor") {
+    return { ok: false, status: 403, pesan: "Fitur ini khusus promotor" };
+  }
+
+  return auth;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -121,6 +146,522 @@ export default {
         });
       } catch {
         return json({ status: "gagal", pesan: "Pemeriksaan admin gagal" }, 500);
+      }
+    }
+
+
+    if (url.pathname === "/tasks/available" && request.method === "GET") {
+      try {
+        const auth = await verifikasiPromotor(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+
+        if (!env.DB) {
+          return json({ status: "gagal", pesan: "Database tugas belum tersedia" }, 500);
+        }
+
+        const bagianTanggal = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Jakarta",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }).formatToParts(new Date());
+        const nilaiTanggal = Object.fromEntries(bagianTanggal.map(x => [x.type, x.value]));
+        const tanggal = `${nilaiTanggal.year}-${nilaiTanggal.month}-${nilaiTanggal.day}`;
+
+        const hasilFirestore = await fetch(
+          `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents:runQuery`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${auth.token}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              structuredQuery: {
+                from: [{ collectionId: "campaigns" }],
+                where: {
+                  compositeFilter: {
+                    op: "AND",
+                    filters: [
+                      {
+                        fieldFilter: {
+                          field: { fieldPath: "status" },
+                          op: "EQUAL",
+                          value: { stringValue: "disetujui" }
+                        }
+                      },
+                      {
+                        fieldFilter: {
+                          field: { fieldPath: "paymentStatus" },
+                          op: "EQUAL",
+                          value: { stringValue: "dibayar" }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            })
+          }
+        );
+
+        if (!hasilFirestore.ok) {
+          return json({
+            status: "gagal",
+            pesan: "Kampanye tersedia belum dapat dibaca"
+          }, 502);
+        }
+
+        const dataFirestore = await hasilFirestore.json();
+
+        const hasilKuota = await env.DB.prepare(
+          "SELECT campaign_id, COUNT(*) AS terpakai FROM campaign_tasks WHERE status != 'ditolak' GROUP BY campaign_id"
+        ).all();
+
+        const hasilHarian = await env.DB.prepare(
+          "SELECT COUNT(*) AS jumlah FROM campaign_tasks WHERE promotor_uid = ? AND day_key = ?"
+        ).bind(auth.uid, tanggal).first();
+
+        const hasilDiambil = await env.DB.prepare(
+          "SELECT campaign_id FROM campaign_tasks WHERE promotor_uid = ?"
+        ).bind(auth.uid).all();
+
+        const kuotaTerpakai = new Map(
+          (hasilKuota.results || []).map(x => [x.campaign_id, Number(x.terpakai)])
+        );
+
+        const sudahDiambil = new Set(
+          (hasilDiambil.results || []).map(x => x.campaign_id)
+        );
+
+        const jumlahHariIni = Number(hasilHarian?.jumlah || 0);
+        const daftar = [];
+
+        for (const item of dataFirestore) {
+          const dokumen = item.document;
+          if (!dokumen) continue;
+
+          const fields = dokumen.fields || {};
+          const id = dokumen.name.split("/").pop();
+
+          const angka = field =>
+            Number(fields[field]?.integerValue ??
+                   fields[field]?.doubleValue ?? 0);
+
+          const kuota = angka("kuota");
+          const reward = angka("rewardPerTugas");
+          const terpakai = kuotaTerpakai.get(id) || 0;
+          const sisaKuota = kuota - terpakai;
+
+          if (
+            !Number.isSafeInteger(kuota) ||
+            !Number.isSafeInteger(reward) ||
+            sisaKuota <= 0 ||
+            sudahDiambil.has(id) ||
+            jumlahHariIni >= 20
+          ) continue;
+
+          daftar.push({
+            id,
+            nama: fields.nama?.stringValue || "",
+            deskripsi: fields.deskripsi?.stringValue || "",
+            rewardPerTugas: reward,
+            sisaKuota
+          });
+        }
+
+        return json({
+          status: "berhasil",
+          tanggal,
+          jumlahTugasHariIni: jumlahHariIni,
+          sisaBatasHarian: Math.max(0, 20 - jumlahHariIni),
+          kampanye: daftar
+        });
+      } catch (error) {
+        console.error("Gagal memuat tugas:", error);
+        return json({
+          status: "gagal",
+          pesan: "Terjadi kesalahan saat memuat daftar tugas"
+        }, 500);
+      }
+    }
+
+
+
+    if (url.pathname === "/tasks/mine" && request.method === "GET") {
+      try {
+        const auth = await verifikasiPromotor(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database tugas belum tersedia"},500);
+
+        const hasil = await env.DB.prepare(`
+          SELECT id, campaign_id, reward, status, claimed_at, submitted_at
+          FROM campaign_tasks
+          WHERE promotor_uid = ?
+          ORDER BY claimed_at DESC
+          LIMIT 50
+        `).bind(auth.uid).all();
+
+        return json({
+          status:"berhasil",
+          tugas: hasil.results || []
+        });
+      } catch (error) {
+        console.error("Gagal memuat tugas promotor:",error);
+        return json({status:"gagal",pesan:"Daftar tugas belum dapat dimuat"},500);
+      }
+    }
+
+    if (url.pathname === "/tasks/claim" && request.method === "POST") {
+      try {
+        const auth = await verifikasiPromotor(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database tugas belum tersedia"},500);
+
+        const body = await request.json();
+        const campaignId = typeof body.campaignId === "string" ? body.campaignId.trim() : "";
+        if (!campaignId || campaignId.length > 200) {
+          return json({status:"gagal",pesan:"ID kampanye tidak valid"},400);
+        }
+
+        const campaignUrl = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/campaigns/${encodeURIComponent(campaignId)}`;
+        const campaignResponse = await fetch(campaignUrl, {
+          headers: {Authorization:`Bearer ${auth.token}`}
+        });
+
+        if (campaignResponse.status === 404) {
+          return json({status:"gagal",pesan:"Kampanye tidak ditemukan"},404);
+        }
+        if (!campaignResponse.ok) {
+          return json({status:"gagal",pesan:"Data kampanye gagal diperiksa"},502);
+        }
+
+        const campaignDoc = await campaignResponse.json();
+        const fields = campaignDoc.fields || {};
+        const angka = (field) => Number(fields[field]?.integerValue ?? fields[field]?.doubleValue ?? NaN);
+        const statusKampanye = fields.status?.stringValue;
+        const statusPembayaran = fields.paymentStatus?.stringValue;
+        const pengiklanUid = fields.pengiklanUid?.stringValue;
+        const kuota = angka("kuota");
+        const reward = angka("rewardPerTugas");
+
+        if (statusKampanye !== "disetujui" || statusPembayaran !== "dibayar") {
+          return json({status:"gagal",pesan:"Kampanye belum disetujui dan dikonfirmasi pembayarannya"},409);
+        }
+        if (!Number.isSafeInteger(kuota) || kuota <= 0 ||
+            !Number.isSafeInteger(reward) || reward <= 0 || !pengiklanUid) {
+          return json({status:"gagal",pesan:"Data kampanye tidak valid"},409);
+        }
+
+        const now = new Date();
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone:"Asia/Jakarta",
+          year:"numeric",
+          month:"2-digit",
+          day:"2-digit"
+        }).formatToParts(now);
+        const tanggal = Object.fromEntries(parts.map(item => [item.type,item.value]));
+        const dayKey = `${tanggal.year}-${tanggal.month}-${tanggal.day}`;
+        const claimedAt = now.toISOString();
+        const taskId = crypto.randomUUID();
+
+        const hasil = await env.DB.prepare(`
+          INSERT INTO campaign_tasks (
+            id, campaign_id, promotor_uid, pengiklan_uid,
+            reward, status, claimed_at, day_key
+          )
+          SELECT ?, ?, ?, ?, ?, 'diambil', ?, ?
+          WHERE
+            (SELECT COUNT(*) FROM campaign_tasks
+             WHERE campaign_id = ? AND status <> 'ditolak') < ?
+            AND
+            (SELECT COUNT(*) FROM campaign_tasks
+             WHERE promotor_uid = ? AND day_key = ?) < 20
+            AND NOT EXISTS (
+              SELECT 1 FROM campaign_tasks
+              WHERE campaign_id = ? AND promotor_uid = ?
+            )
+        `).bind(
+          taskId, campaignId, auth.uid, pengiklanUid,
+          reward, claimedAt, dayKey,
+          campaignId, kuota,
+          auth.uid, dayKey,
+          campaignId, auth.uid
+        ).run();
+
+        if (Number(hasil.meta?.changes || 0) !== 1) {
+          const existing = await env.DB.prepare(
+            "SELECT id FROM campaign_tasks WHERE campaign_id = ? AND promotor_uid = ?"
+          ).bind(campaignId,auth.uid).first();
+
+          if (existing) {
+            return json({status:"gagal",pesan:"Kamu sudah pernah mengambil tugas dari kampanye ini"},409);
+          }
+
+          const harian = await env.DB.prepare(
+            "SELECT COUNT(*) AS jumlah FROM campaign_tasks WHERE promotor_uid = ? AND day_key = ?"
+          ).bind(auth.uid,dayKey).first();
+
+          if (Number(harian?.jumlah || 0) >= 20) {
+            return json({status:"gagal",pesan:"Batas 20 tugas hari ini sudah tercapai"},409);
+          }
+
+          const terpakai = await env.DB.prepare(
+            "SELECT COUNT(*) AS jumlah FROM campaign_tasks WHERE campaign_id = ? AND status <> 'ditolak'"
+          ).bind(campaignId).first();
+
+          if (Number(terpakai?.jumlah || 0) >= kuota) {
+            return json({status:"gagal",pesan:"Kuota kampanye sudah habis"},409);
+          }
+
+          return json({status:"gagal",pesan:"Tugas tidak dapat diambil. Muat ulang daftar tugas."},409);
+        }
+
+        return json({
+          status:"berhasil",
+          taskId,
+          campaignId,
+          reward,
+          statusTugas:"diambil",
+          claimedAt,
+          pesan:"Tugas berhasil diambil"
+        });
+      } catch (error) {
+        console.error("Gagal mengambil tugas:",error);
+        return json({status:"gagal",pesan:"Pengambilan tugas gagal diproses"},500);
+      }
+    }
+
+
+    if (url.pathname === "/tasks/submit-proof" && request.method === "POST") {
+      try {
+        const auth = await verifikasiPromotor(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database tugas belum tersedia"},500);
+
+        const form = await request.formData();
+        const taskId = String(form.get("taskId") || "").trim();
+        const foto = form.get("foto");
+
+        if (!taskId || !foto || typeof foto.arrayBuffer !== "function") {
+          return json({status:"gagal",pesan:"ID tugas dan foto wajib diisi"},400);
+        }
+
+        const tipe = foto.type || "";
+        if (!["image/jpeg","image/png","image/webp"].includes(tipe)) {
+          return json({status:"gagal",pesan:"Format foto harus JPG, PNG, atau WebP"},400);
+        }
+
+        if (foto.size <= 0 || foto.size > 1300000) {
+          return json({status:"gagal",pesan:"Ukuran foto maksimal 1,3 MB"},413);
+        }
+
+        const bytes = await foto.arrayBuffer();
+        const waktu = new Date().toISOString();
+
+        const hasil = await env.DB.batch([
+          env.DB.prepare(`
+            INSERT OR IGNORE INTO task_proofs
+              (task_id,campaign_id,promotor_uid,mime_type,file_size,image_data,uploaded_at)
+            SELECT ?,campaign_id,?,?,?,?,?
+            FROM campaign_tasks
+            WHERE id=? AND promotor_uid=? AND status='diambil'
+          `).bind(taskId,auth.uid,tipe,foto.size,bytes,waktu,taskId,auth.uid),
+
+          env.DB.prepare(`
+            UPDATE campaign_tasks
+            SET status='dikirim', proof_key=?, proof_content_type=?, submitted_at=?
+            WHERE id=? AND promotor_uid=? AND status='diambil'
+              AND EXISTS (
+                SELECT 1 FROM task_proofs
+                WHERE task_id=? AND promotor_uid=?
+              )
+          `).bind(taskId,tipe,waktu,taskId,auth.uid,taskId,auth.uid)
+        ]);
+
+        if (!hasil[0]?.meta?.changes) {
+          return json({status:"gagal",pesan:"Tugas tidak ditemukan, bukan milikmu, atau bukti sudah pernah dikirim"},409);
+        }
+
+        if (!hasil[1]?.meta?.changes) {
+          return json({status:"gagal",pesan:"Status tugas gagal diperbarui. Hubungi admin untuk pemeriksaan."},500);
+        }
+
+        return json({status:"berhasil",taskId,statusTugas:"dikirim",pesan:"Bukti berhasil dikirim dan menunggu pemeriksaan admin"});
+      } catch (error) {
+        console.error("Gagal mengunggah bukti:",error);
+        return json({status:"gagal",pesan:"Unggah bukti gagal diproses"},500);
+      }
+    }
+
+
+    if (url.pathname === "/admin/tasks" && request.method === "GET") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database tugas belum tersedia"},500);
+
+        const hasil = await env.DB.prepare(`
+          SELECT t.id, t.campaign_id, t.promotor_uid, t.reward,
+                 t.status, t.claimed_at, t.submitted_at,
+                 t.reviewed_at, t.rejection_reason,
+                 CASE WHEN p.task_id IS NULL THEN 0 ELSE 1 END AS ada_bukti
+          FROM campaign_tasks t
+          LEFT JOIN task_proofs p ON p.task_id = t.id
+          ORDER BY t.claimed_at DESC
+          LIMIT 200
+        `).all();
+
+        return json({status:"berhasil",tugas:hasil.results || []});
+      } catch (error) {
+        console.error("Gagal memuat tugas admin:",error);
+        return json({status:"gagal",pesan:"Daftar tugas gagal dimuat"},500);
+      }
+    }
+
+    if (url.pathname === "/admin/tasks/proof" && request.method === "GET") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database tugas belum tersedia"},500);
+
+        const taskId = (url.searchParams.get("taskId") || "").trim();
+        if (!taskId || taskId.length > 200) {
+          return json({status:"gagal",pesan:"ID tugas tidak valid"},400);
+        }
+
+        const bukti = await env.DB.prepare(`
+          SELECT p.mime_type, p.image_data
+          FROM task_proofs p
+          INNER JOIN campaign_tasks t ON t.id = p.task_id
+          WHERE p.task_id = ?
+          LIMIT 1
+        `).bind(taskId).first();
+
+        if (!bukti) return json({status:"gagal",pesan:"Foto bukti tidak ditemukan"},404);
+
+        return new Response(bukti.image_data, {
+          status:200,
+          headers:{
+            "Content-Type":bukti.mime_type,
+            "Content-Disposition":"inline",
+            "Cache-Control":"no-store",
+            "X-Content-Type-Options":"nosniff",
+            "Access-Control-Allow-Origin":IZIN_ASAL,
+            "Access-Control-Allow-Methods":"GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers":"Content-Type, Authorization",
+            "Vary":"Origin"
+          }
+        });
+      } catch (error) {
+        console.error("Gagal membuka foto bukti:",error);
+        return json({status:"gagal",pesan:"Foto bukti gagal dibuka"},500);
+      }
+    }
+
+
+    if (url.pathname === "/admin/tasks/review" && request.method === "POST") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database tugas belum tersedia"},500);
+
+        const body = await request.json();
+        const taskId = typeof body.taskId === "string" ? body.taskId.trim() : "";
+        const keputusan = body.keputusan;
+        const alasan = typeof body.alasan === "string" ? body.alasan.trim() : "";
+
+        if (!taskId || taskId.length > 200 ||
+            !["disetujui","ditolak"].includes(keputusan) ||
+            alasan.length > 500 ||
+            (keputusan === "ditolak" && !alasan)) {
+          return json({status:"gagal",pesan:"ID tugas, keputusan, atau alasan tidak valid"},400);
+        }
+
+        const waktu = new Date().toISOString();
+        const hasil = await env.DB.prepare(`
+          UPDATE campaign_tasks
+          SET status = ?,
+              reviewed_at = ?,
+              reviewed_by = ?,
+              rejection_reason = ?
+          WHERE id = ? AND status = 'dikirim'
+        `).bind(
+          keputusan,
+          waktu,
+          auth.uid,
+          keputusan === "ditolak" ? alasan : null,
+          taskId
+        ).run();
+
+        if (!hasil.meta || hasil.meta.changes !== 1) {
+          return json({status:"gagal",pesan:"Tugas tidak ditemukan atau sudah pernah diperiksa"},409);
+        }
+
+        return json({
+          status:"berhasil",
+          taskId,
+          keputusan,
+          pesan:keputusan === "disetujui" ? "Tugas berhasil disetujui" : "Tugas berhasil ditolak"
+        });
+      } catch (error) {
+        console.error("Gagal memeriksa tugas:",error);
+        return json({status:"gagal",pesan:"Pemeriksaan tugas gagal diproses"},500);
+      }
+    }
+
+
+    if (url.pathname === "/admin/tasks/pay" && request.method === "POST") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database tugas belum tersedia"},500);
+
+        const body = await request.json();
+        const taskId = typeof body.taskId === "string" ? body.taskId.trim() : "";
+
+        if (!taskId || taskId.length > 200 || body.konfirmasi !== true) {
+          return json({status:"gagal",pesan:"ID tugas atau konfirmasi pembayaran tidak valid"},400);
+        }
+
+        const waktu = new Date().toISOString();
+        const hasil = await env.DB.batch([
+          env.DB.prepare(`
+            UPDATE campaign_tasks
+            SET status = 'dibayar', paid_at = ?, paid_by = ?
+            WHERE id = ? AND status = 'disetujui' AND paid_at IS NULL
+          `).bind(waktu, auth.uid, taskId),
+
+          env.DB.prepare(`
+            INSERT INTO finance_transactions
+              (id, direction, category, amount, description, reference_id, actor_uid)
+            SELECT
+              id || ':pembayaran_promotor',
+              'keluar',
+              'pembayaran_promotor',
+              reward,
+              'Pembayaran tugas promotor ' || id,
+              id,
+              ?
+            FROM campaign_tasks
+            WHERE id = ? AND status = 'dibayar'
+              AND paid_at = ? AND paid_by = ?
+          `).bind(auth.uid, taskId, waktu, auth.uid)
+        ]);
+
+        if (!hasil[0]?.meta || hasil[0].meta.changes !== 1 ||
+            !hasil[1]?.meta || hasil[1].meta.changes !== 1) {
+          return json({status:"gagal",pesan:"Tugas tidak ditemukan, belum disetujui, atau sudah dibayar"},409);
+        }
+
+        return json({
+          status:"berhasil",
+          taskId,
+          pesan:"Pembayaran promotor berhasil dicatat"
+        });
+      } catch (error) {
+        console.error("Gagal mencatat pembayaran promotor:",error);
+        return json({status:"gagal",pesan:"Pembayaran promotor gagal diproses"},500);
       }
     }
 

@@ -4,3 +4,8 @@ compatibility_date = "2026-12-21"
 
 [vars]
 PROJECT_ID = "lapak-bekas-5e649"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "viralink-keuangan"
+database_id = "49dbb6c8-8409-4c4a-bee7-8ec3325f072d"

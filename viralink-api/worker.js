@@ -15,12 +15,78 @@ function json(data, status = 200) {
   });
 }
 
+async function verifikasiToken(request, env) {
+  const authorization = request.headers.get("Authorization") || "";
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
+
+  if (!match) {
+    return { ok: false, status: 401, pesan: "Token login tidak ditemukan" };
+  }
+
+  if (!env.FIREBASE_API_KEY) {
+    return { ok: false, status: 500, pesan: "Konfigurasi Firebase belum tersedia" };
+  }
+
+  const response = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_API_KEY)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken: match[1] })
+    }
+  );
+
+  if (!response.ok) {
+    return { ok: false, status: 401, pesan: "Token Firebase tidak valid" };
+  }
+
+  const akun = await response.json();
+  const pengguna = akun.users?.[0];
+
+  if (!pengguna) {
+    return { ok: false, status: 401, pesan: "Akun tidak ditemukan" };
+  }
+
+  return { ok: true, token: match[1], uid: pengguna.localId };
+}
+
+async function verifikasiAdmin(request, env) {
+  const auth = await verifikasiToken(request, env);
+  if (!auth.ok) return auth;
+
+  if (auth.uid !== ADMIN_UID) {
+    return { ok: false, status: 403, pesan: "Akses khusus admin" };
+  }
+
+  const url =
+    `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/admins/${ADMIN_UID}`;
+
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${auth.token}` }
+  });
+
+  if (!response.ok) {
+    return { ok: false, status: 403, pesan: "Status admin tidak dapat diverifikasi" };
+  }
+
+  const dokumen = await response.json();
+
+  if (dokumen.fields?.aktif?.booleanValue !== true) {
+    return { ok: false, status: 403, pesan: "Akun admin belum aktif" };
+  }
+
+  return auth;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
 
-    if (origin !== IZIN_ASAL && !(url.pathname === "/health" && request.method === "GET" && !origin)) {
+    if (
+      origin !== IZIN_ASAL &&
+      !(url.pathname === "/health" && request.method === "GET" && !origin)
+    ) {
       return json({ status: "ditolak", pesan: "Asal tidak diizinkan" }, 403);
     }
 
@@ -45,132 +111,29 @@ export default {
     }
 
     if (url.pathname === "/auth/check" && request.method === "POST") {
-      const authorization = request.headers.get("Authorization") || "";
-      const match = authorization.match(/^Bearer\s+(.+)$/i);
-
-      if (!match) {
-        return json({
-          status: "gagal",
-          pesan: "Token login tidak ditemukan"
-        }, 401);
-      }
-
-      const token = match[1];
-
       try {
-        if (!env.FIREBASE_API_KEY) {
-          return json({
-            status: "gagal",
-            pesan: "Konfigurasi autentikasi belum tersedia"
-          }, 500);
-        }
-
-        const verifikasi = await fetch(
-          `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_API_KEY)}`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ idToken: token })
-          }
-        );
-
-        if (!verifikasi.ok) {
-          return json({
-            status: "gagal",
-            pesan: "Token Firebase tidak valid atau sudah kedaluwarsa"
-          }, 401);
-        }
-
-        const akun = await verifikasi.json();
-        const pengguna = akun.users?.[0];
-
-        if (!pengguna || pengguna.localId !== ADMIN_UID) {
-          return json({
-            status: "ditolak",
-            pesan: "Akun bukan admin ViraLink"
-          }, 403);
-        }
-
-        const firestoreUrl =
-          `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/admins/${ADMIN_UID}`;
-
-        const hasil = await fetch(firestoreUrl, {
-          method: "GET",
-          headers: {
-            "Authorization": `Bearer ${token}`,
-            "Accept": "application/json"
-          }
-        });
-
-        if (!hasil.ok) {
-          return json({
-            status: "ditolak",
-            pesan: "Token tidak sah atau akses Firestore ditolak"
-          }, hasil.status === 401 ? 401 : 403);
-        }
-
-        const dokumen = await hasil.json();
-        const aktif = dokumen.fields?.aktif?.booleanValue === true;
-
-        if (!aktif) {
-          return json({
-            status: "ditolak",
-            pesan: "Akun admin belum aktif"
-          }, 403);
-        }
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
 
         return json({
           status: "berhasil",
           pesan: "Admin terverifikasi"
         });
-
-      } catch (error) {
-        return json({
-          status: "gagal",
-          pesan: "Pemeriksaan admin gagal"
-        }, 500);
+      } catch {
+        return json({ status: "gagal", pesan: "Pemeriksaan admin gagal" }, 500);
       }
     }
 
     if (url.pathname === "/billing/preview" && request.method === "POST") {
-      const authorization = request.headers.get("Authorization") || "";
-      const match = authorization.match(/^Bearer\s+(.+)$/i);
-
-      if (!match) {
-        return json({ status: "gagal", pesan: "Token login tidak ditemukan" }, 401);
-      }
-
       try {
-        const verifikasi = await fetch(
-          `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_API_KEY || "")}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ idToken: match[1] })
-          }
-        );
-
-        if (!verifikasi.ok) {
-          return json({ status: "gagal", pesan: "Token login tidak valid" }, 401);
-        }
-
-        const akun = await verifikasi.json();
-        const pengguna = akun.users?.[0];
-
-        if (!pengguna) {
-          return json({ status: "gagal", pesan: "Akun tidak ditemukan" }, 401);
-        }
+        const auth = await verifikasiToken(request, env);
+        if (!auth.ok) return json(auth, auth.status);
 
         const profilUrl =
-          `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/users/${pengguna.localId}`;
+          `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/users/${auth.uid}`;
 
         const profilResponse = await fetch(profilUrl, {
-          headers: {
-            "Authorization": `Bearer ${match[1]}`,
-            "Accept": "application/json"
-          }
+          headers: { Authorization: `Bearer ${auth.token}` }
         });
 
         if (!profilResponse.ok) {
@@ -194,28 +157,122 @@ export default {
         }
 
         const biayaLayanan = anggaran / 20;
-        const totalTagihan = anggaran + biayaLayanan;
 
         return json({
           status: "berhasil",
           mode: "simulasi",
           anggaran,
           biayaLayanan,
-          totalTagihan,
+          totalTagihan: anggaran + biayaLayanan,
           pesan: "Simulasi tagihan berhasil. Belum ada pembayaran yang dibuat."
         });
-
-      } catch (error) {
-        return json({
-          status: "gagal",
-          pesan: "Simulasi tagihan tidak dapat diproses"
-        }, 500);
+      } catch {
+        return json({ status: "gagal", pesan: "Simulasi tagihan tidak dapat diproses" }, 500);
       }
     }
 
-    return json({
-      status: "aktif",
-      pesan: "ViraLink API berjalan"
-    });
+    if (url.pathname.startsWith("/finance/")) {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+
+        if (!env.DB) {
+          return json({ status: "gagal", pesan: "Database D1 belum terhubung" }, 500);
+        }
+
+        if (url.pathname === "/finance/transactions" && request.method === "POST") {
+          const body = await request.json();
+          const { arah, kategori, jumlah, keterangan, referensi } = body;
+
+          const aturan = {
+            biaya_layanan: "masuk",
+            dana_kampanye: "masuk",
+            pembayaran_promotor: "keluar",
+            operasional: "keluar"
+          };
+
+          if (
+            !aturan[kategori] ||
+            aturan[kategori] !== arah ||
+            !Number.isSafeInteger(jumlah) ||
+            jumlah <= 0 ||
+            typeof keterangan !== "string" ||
+            !keterangan.trim()
+          ) {
+            return json({
+              status: "gagal",
+              pesan: "Data transaksi tidak valid. Periksa arah, kategori, jumlah, dan keterangan."
+            }, 400);
+          }
+
+          const id = crypto.randomUUID();
+
+          await env.DB.prepare(`
+            INSERT INTO finance_transactions
+            (id, direction, category, amount, description, reference_id, actor_uid)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+          `).bind(
+            id,
+            arah,
+            kategori,
+            jumlah,
+            keterangan.trim(),
+            typeof referensi === "string" ? referensi.trim() : null,
+            auth.uid
+          ).run();
+
+          return json({
+            status: "berhasil",
+            pesan: "Transaksi berhasil dicatat",
+            id
+          }, 201);
+        }
+
+        if (url.pathname === "/finance/transactions" && request.method === "GET") {
+          const hasil = await env.DB.prepare(`
+            SELECT id, direction, category, amount, description,
+                   reference_id, created_at
+            FROM finance_transactions
+            ORDER BY created_at DESC
+            LIMIT 100
+          `).all();
+
+          return json({ status: "berhasil", transaksi: hasil.results });
+        }
+
+        if (url.pathname === "/finance/summary" && request.method === "GET") {
+          const hasil = await env.DB.prepare(`
+            SELECT
+              COALESCE(SUM(CASE WHEN direction = 'masuk' THEN amount ELSE 0 END), 0) AS total_masuk,
+              COALESCE(SUM(CASE WHEN direction = 'keluar' THEN amount ELSE 0 END), 0) AS total_keluar,
+              COALESCE(SUM(CASE WHEN category = 'biaya_layanan' AND direction = 'masuk' THEN amount ELSE 0 END), 0) AS pendapatan_layanan,
+              COALESCE(SUM(CASE WHEN category = 'dana_kampanye' AND direction = 'masuk' THEN amount ELSE 0 END), 0) AS dana_kampanye,
+              COALESCE(SUM(CASE WHEN category = 'pembayaran_promotor' AND direction = 'keluar' THEN amount ELSE 0 END), 0) AS pembayaran_promotor,
+              COALESCE(SUM(CASE WHEN category = 'operasional' AND direction = 'keluar' THEN amount ELSE 0 END), 0) AS biaya_operasional
+            FROM finance_transactions
+          `).first();
+
+          const saldoKas = hasil.total_masuk - hasil.total_keluar;
+          const saldoDanaTitipan = hasil.dana_kampanye - hasil.pembayaran_promotor;
+
+          return json({
+            status: "berhasil",
+            keuangan: {
+              ...hasil,
+              saldo_kas: saldoKas,
+              saldo_dana_titipan: saldoDanaTitipan,
+              saldo_kas_bebas: saldoKas - saldoDanaTitipan,
+              pendapatan_bersih: hasil.pendapatan_layanan - hasil.biaya_operasional
+            }
+          });
+        }
+
+        return json({ status: "gagal", pesan: "Alamat atau metode keuangan tidak tersedia" }, 404);
+      } catch {
+        return json({ status: "gagal", pesan: "Proses keuangan gagal" }, 500);
+      }
+    }
+
+    return json({ status: "aktif", pesan: "ViraLink API berjalan" });
   }
 };

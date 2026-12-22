@@ -43,9 +43,13 @@ function rupiah(n){
  return new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n||0);
 }
 
-async function panggil(path){
+async function panggil(path,opsi={}){
  const hasil=await fetch(API+path,{
-  headers:{"Authorization":"Bearer "+token}
+  ...opsi,
+  headers:{
+   "Authorization":"Bearer "+token,
+   ...(opsi.headers||{})
+  }
  });
  const data=await hasil.json();
  if(!hasil.ok||data.status!=="berhasil"){

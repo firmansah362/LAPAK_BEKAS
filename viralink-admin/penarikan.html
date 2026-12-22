@@ -198,7 +198,7 @@ onAuthStateChanged(auth,async user=>{
 
   $("email").textContent=user.email||"Admin";
   token=await user.getIdToken();
-  await panggil("/auth/check");
+  await panggil("/auth/check",{method:"POST"});
   await muatPenarikan();
  }catch(error){
   $("pesan").textContent="Verifikasi Admin gagal: "+error.message;

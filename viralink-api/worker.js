@@ -342,7 +342,11 @@ export default {
         );
 
         if (!simpan.ok) {
-          return json({ status: "gagal", pesan: "Transaksi tercatat, tetapi status pembayaran gagal diperbarui. Ulangi konfirmasi dengan ID kampanye yang sama." }, 500);
+          const detailGagal = await simpan.text();
+          return json({
+            status: "gagal",
+            pesan: "Firestore gagal memperbarui pembayaran: " + detailGagal
+          }, 500);
         }
 
         return json({

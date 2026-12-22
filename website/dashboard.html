@@ -59,9 +59,25 @@ footer{text-align:center;color:#75809a;padding:20px;font-size:12px}
 </div>
 
 <div class="card">
-<h3>Penarikan</h3>
-<p>Saldo minimum penarikan Rp10.000.</p>
-<p>Fitur penarikan akan tersedia setelah sistem pembayaran disiapkan.</p>
+<h3>Tarik Tunai</h3>
+<p>Minimal penarikan Rp10.000. Nominal harus kelipatan Rp500.</p>
+<form id="formPenarikan">
+  <p><label>Nominal penarikan (Rp)<br>
+  <input id="nominalTarik" type="number" min="10000" step="500" required style="width:100%;padding:12px;margin-top:6px;border:1px solid #ccd2e5;border-radius:9px"></label></p>
+  <p><label>Nama bank<br>
+  <input id="bankTarik" type="text" minlength="2" maxlength="60" required placeholder="Contoh: BRI" style="width:100%;padding:12px;margin-top:6px;border:1px solid #ccd2e5;border-radius:9px"></label></p>
+  <p><label>Nomor rekening<br>
+  <input id="rekeningTarik" type="text" minlength="4" maxlength="34" inputmode="numeric" required placeholder="Nomor rekening" style="width:100%;padding:12px;margin-top:6px;border:1px solid #ccd2e5;border-radius:9px"></label></p>
+  <p><label>Nama pemilik rekening<br>
+  <input id="pemilikTarik" type="text" minlength="2" maxlength="100" required placeholder="Sesuai rekening bank" style="width:100%;padding:12px;margin-top:6px;border:1px solid #ccd2e5;border-radius:9px"></label></p>
+  <button id="tombolTarik" type="submit">Ajukan Tarik Tunai</button>
+</form>
+<p id="pesanPenarikan" aria-live="polite"></p>
+</div>
+
+<div class="card">
+<h3>Riwayat Penarikan</h3>
+<div id="riwayatPenarikan">Memuat riwayat...</div>
 </div>
 
 <div class="card">
@@ -114,7 +130,109 @@ const rupiah = (angka) => "Rp" + Number(angka || 0).toLocaleString("id-ID");
 
 document.getElementById("saldoTersedia").textContent = rupiah(saldo.saldo_tersedia);
 document.getElementById("saldoTertunda").textContent = rupiah(saldo.saldo_tertunda);
+
 document.getElementById("totalDibayar").textContent = rupiah(saldo.total_dibayar);
+
+const pesanTarik = document.getElementById("pesanPenarikan");
+const formTarik = document.getElementById("formPenarikan");
+const tombolTarik = document.getElementById("tombolTarik");
+
+async function muatRiwayatPenarikan() {
+  const wadah = document.getElementById("riwayatPenarikan");
+  try {
+    const tokenRiwayat = await user.getIdToken();
+    const responseRiwayat = await fetch("https://viralink-api.firmansahisa787.workers.dev/withdrawals/mine", {
+      headers: {"Authorization":"Bearer " + tokenRiwayat}
+    });
+    const dataRiwayat = await responseRiwayat.json();
+    if (!responseRiwayat.ok || dataRiwayat.status !== "berhasil") {
+      throw new Error(dataRiwayat.pesan || "Riwayat gagal dimuat");
+    }
+
+    wadah.replaceChildren();
+    const daftar = dataRiwayat.penarikan || [];
+    if (!daftar.length) {
+      wadah.textContent = "Belum ada permintaan penarikan.";
+      return;
+    }
+
+    const labelStatus = {
+      menunggu: "Menunggu pemeriksaan admin",
+      diproses: "Sedang diproses",
+      dibayar: "Sudah dibayar",
+      ditolak: "Ditolak"
+    };
+
+    daftar.forEach(item => {
+      const kotak = document.createElement("div");
+      kotak.style.cssText = "border-top:1px solid #edf0f7;padding:12px 0";
+      const nominal = document.createElement("strong");
+      nominal.textContent = rupiah(item.amount);
+      const status = document.createElement("p");
+      status.textContent = "Status: " + (labelStatus[item.status] || item.status);
+      const tanggal = document.createElement("small");
+      tanggal.textContent = "Diajukan: " + new Date(item.requested_at).toLocaleString("id-ID");
+      kotak.append(nominal, status, tanggal);
+
+      if (item.rejection_reason) {
+        const alasan = document.createElement("p");
+        alasan.textContent = "Alasan penolakan: " + item.rejection_reason;
+        kotak.append(alasan);
+      }
+      wadah.append(kotak);
+    });
+  } catch (error) {
+    wadah.textContent = error.message;
+  }
+}
+
+formTarik.addEventListener("submit", async(event) => {
+  event.preventDefault();
+  pesanTarik.textContent = "";
+
+  const amount = Number(document.getElementById("nominalTarik").value);
+  const bankName = document.getElementById("bankTarik").value.trim();
+  const accountNumber = document.getElementById("rekeningTarik").value.trim();
+  const accountName = document.getElementById("pemilikTarik").value.trim();
+
+  if (!Number.isSafeInteger(amount) || amount < 10000 || amount % 500 !== 0) {
+    pesanTarik.textContent = "Nominal minimal Rp10.000 dan harus kelipatan Rp500.";
+    return;
+  }
+  if (amount > Number(saldo.saldo_tersedia || 0)) {
+    pesanTarik.textContent = "Saldo tersedia tidak mencukupi.";
+    return;
+  }
+
+  tombolTarik.disabled = true;
+  tombolTarik.textContent = "Mengirim permintaan...";
+
+  try {
+    const tokenTarik = await user.getIdToken();
+    const responseTarik = await fetch("https://viralink-api.firmansahisa787.workers.dev/withdrawals/request", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + tokenTarik,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({amount, bankName, accountNumber, accountName})
+    });
+    const hasilTarik = await responseTarik.json();
+
+    if (!responseTarik.ok || hasilTarik.status !== "berhasil") {
+      throw new Error(hasilTarik.pesan || "Permintaan penarikan gagal");
+    }
+
+    alert("Permintaan penarikan berhasil dikirim. Tunggu pemeriksaan admin.");
+    location.reload();
+  } catch (error) {
+    pesanTarik.textContent = error.message;
+    tombolTarik.disabled = false;
+    tombolTarik.textContent = "Ajukan Tarik Tunai";
+  }
+});
+
+await muatRiwayatPenarikan();
 }catch(error){
 alert("Gagal memuat profil: "+error.message);
 }

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Penarikan Promotor - ViraLink Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5fb;font-family:Arial;color:#25243a}
+header{background:#5425a8;color:white;padding:20px}
+main{max-width:900px;margin:20px auto;padding:15px}
+button{padding:11px 15px;border:0;border-radius:8px;cursor:pointer;background:#6035bd;color:white;margin:4px 4px 4px 0}
+.secondary{background:#e9e3f8;color:#48218c}
+.bayar{background:#16834a}
+.tolak{background:#c0392b}
+.card{background:white;padding:16px;margin:12px 0;border-radius:12px;box-shadow:0 2px 8px #0000000c}
+.info{font-size:13px;line-height:1.8;overflow-wrap:anywhere}
+.status{font-weight:bold}
+#pesan{margin:15px 0}
+</style>
+</head>
+<body>
+<header>
+<h2>Penarikan Promotor</h2>
+<div id="email">Memeriksa Admin...</div>
+</header>
+<main>
+<button class="secondary" onclick="location.href='dashboard.html'">← Dashboard</button>
+<button id="muat">Muat Ulang</button>
+<p id="pesan">Memuat penarikan...</p>
+<div id="daftar"></div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const API="https://viralink-api.firmansahisa787.workers.dev";
+const $=id=>document.getElementById(id);
+let pengguna=null,token=null;
+
+function rupiah(n){
+ return new Intl.NumberFormat("id-ID",{
+  style:"currency",currency:"IDR",maximumFractionDigits:0
+ }).format(n||0);
+}
+
+async function panggil(path,opsi={}){
+ const hasil=await fetch(API+path,{
+  ...opsi,
+  headers:{
+   "Authorization":"Bearer "+token,
+   ...(opsi.headers||{})
+  }
+ });
+ const data=await hasil.json();
+ if(!hasil.ok||data.status!=="berhasil"){
+  throw new Error(data.pesan||"Permintaan gagal");
+ }
+ return data;
+}
+
+function teks(tag,isi){
+ const el=document.createElement(tag);
+ el.textContent=isi;
+ return el;
+}
+
+async function prosesPenolakan(id){
+ const alasan=prompt("Masukkan alasan penolakan (minimal 5 karakter):");
+ if(alasan===null)return;
+ if(alasan.trim().length<5){
+  alert("Alasan penolakan minimal 5 karakter.");
+  return;
+ }
+ if(!confirm("Yakin menolak permintaan penarikan ini?"))return;
+
+ try{
+  token=await pengguna.getIdToken(true);
+  await panggil("/admin/withdrawals/reject",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({requestId:id,alasan:alasan.trim()})
+  });
+  alert("Penarikan berhasil ditolak. Saldo promotor dilepaskan kembali.");
+  await muatPenarikan();
+ }catch(error){
+  alert("Penolakan gagal: "+error.message);
+ }
+}
+
+async function prosesPembayaran(id,nominal){
+ const yakin=confirm(
+  "KONFIRMASI TRANSFER PENARIKAN\n\n"+
+  "Nominal: "+rupiah(nominal)+
+  "\n\nPastikan uang sudah benar-benar ditransfer ke rekening promotor sebelum melanjutkan.\n\nLanjutkan pencatatan pembayaran?"
+ );
+ if(!yakin)return;
+
+ try{
+  token=await pengguna.getIdToken(true);
+  await panggil("/admin/withdrawals/pay",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({requestId:id,konfirmasi:true})
+  });
+  alert("Pembayaran berhasil dicatat.");
+  await muatPenarikan();
+ }catch(error){
+  alert("Pencatatan pembayaran gagal: "+error.message);
+ }
+}
+
+async function muatPenarikan(){
+ $("pesan").textContent="Memuat daftar penarikan...";
+ $("daftar").replaceChildren();
+
+ try{
+  token=await pengguna.getIdToken(true);
+  const data=await panggil("/admin/withdrawals");
+  const daftar=data.penarikan||[];
+
+  if(!daftar.length){
+   $("pesan").textContent="Belum ada permintaan penarikan.";
+   return;
+  }
+
+  $("pesan").textContent="Menampilkan "+daftar.length+" permintaan penarikan.";
+
+  daftar.forEach(p=>{
+   const kartu=document.createElement("section");
+   kartu.className="card";
+   kartu.appendChild(teks("h3","Penarikan "+p.id));
+   kartu.appendChild(teks("p","Nominal: "+rupiah(p.amount)));
+
+   const status=teks("p","Status: "+p.status.toUpperCase());
+   status.className="status";
+   kartu.appendChild(status);
+
+   const info=teks("div",
+    "UID Promotor: "+p.promotor_uid+
+    "\nBank: "+p.bank_name+
+    "\nNomor Rekening: "+p.account_number+
+    "\nNama Pemilik: "+p.account_name+
+    "\nJumlah Tugas: "+p.jumlah_tugas+
+    "\nDiminta: "+(p.requested_at||"-")
+   );
+   info.className="info";
+   info.style.whiteSpace="pre-line";
+   kartu.appendChild(info);
+
+   if(p.status==="menunggu"||p.status==="diproses"){
+    const area=document.createElement("div");
+    area.style.marginTop="12px";
+
+    const bayar=document.createElement("button");
+    bayar.className="bayar";
+    bayar.textContent="Konfirmasi Sudah Transfer";
+    bayar.addEventListener("click",()=>prosesPembayaran(p.id,p.amount));
+
+    const tolak=document.createElement("button");
+    tolak.className="tolak";
+    tolak.textContent="Tolak Penarikan";
+    tolak.addEventListener("click",()=>prosesPenolakan(p.id));
+
+    area.append(bayar,tolak);
+    kartu.appendChild(area);
+   }
+
+   if(p.rejection_reason){
+    kartu.appendChild(teks("p","Alasan penolakan: "+p.rejection_reason));
+   }
+   if(p.paid_at){
+    kartu.appendChild(teks("p","Dibayar pada: "+p.paid_at));
+   }
+
+   $("daftar").appendChild(kartu);
+  });
+ }catch(error){
+  $("pesan").textContent="Gagal memuat penarikan: "+error.message;
+ }
+}
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.href="index.html";
+  return;
+ }
+
+ pengguna=user;
+ try{
+  const admin=await getDoc(doc(db,"admins",user.uid));
+  if(!admin.exists()||admin.data().aktif!==true){
+   location.href="index.html";
+   return;
+  }
+
+  $("email").textContent=user.email||"Admin";
+  token=await user.getIdToken();
+  await panggil("/auth/check");
+  await muatPenarikan();
+ }catch(error){
+  $("pesan").textContent="Verifikasi Admin gagal: "+error.message;
+ }
+});
+
+$("muat").addEventListener("click",()=>{
+ if(pengguna)muatPenarikan();
+});
+</script>
+</body>
+</html>

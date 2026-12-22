@@ -312,6 +312,31 @@ export default {
       }
     }
 
+    if (url.pathname === "/withdrawals/mine" && request.method === "GET") {
+      try {
+        const auth = await verifikasiPromotor(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database penarikan belum tersedia"},500);
+
+        const hasil = await env.DB.prepare(`
+          SELECT id, amount, status, requested_at,
+                 reviewed_at, paid_at, rejection_reason
+          FROM withdrawal_requests
+          WHERE promotor_uid=?
+          ORDER BY requested_at DESC
+          LIMIT 50
+        `).bind(auth.uid).all();
+
+        return json({
+          status:"berhasil",
+          penarikan:hasil.results || []
+        });
+      } catch (error) {
+        console.error("Gagal memuat riwayat penarikan:",error);
+        return json({status:"gagal",pesan:"Riwayat penarikan gagal dimuat"},500);
+      }
+    }
+
     if (url.pathname === "/tasks/balance" && request.method === "GET") {
       try {
         const auth = await verifikasiPromotor(request, env);
@@ -320,7 +345,14 @@ export default {
 
         const hasil = await env.DB.prepare(`
           SELECT
-            COALESCE(SUM(CASE WHEN status = 'disetujui' THEN reward ELSE 0 END),0) AS saldo_tersedia,
+            COALESCE(SUM(CASE WHEN status = 'disetujui'
+              AND NOT EXISTS (
+                SELECT 1 FROM withdrawal_items wi
+                JOIN withdrawal_requests wr ON wr.id = wi.request_id
+                WHERE wi.task_id = campaign_tasks.id
+                  AND wr.status IN ('menunggu','diproses')
+              )
+              THEN reward ELSE 0 END),0) AS saldo_tersedia,
             COALESCE(SUM(CASE WHEN status IN ('diambil','dikirim') THEN reward ELSE 0 END),0) AS saldo_tertunda,
             COALESCE(SUM(CASE WHEN status = 'dibayar' THEN reward ELSE 0 END),0) AS total_dibayar
           FROM campaign_tasks
@@ -334,6 +366,97 @@ export default {
       } catch (error) {
         console.error("Gagal menghitung saldo promotor:",error);
         return json({status:"gagal",pesan:"Saldo belum dapat dimuat"},500);
+      }
+    }
+
+    if (url.pathname === "/withdrawals/request" && request.method === "POST") {
+      try {
+        const auth = await verifikasiPromotor(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database penarikan belum tersedia"},500);
+
+        const body = await request.json();
+        const amount = body.amount;
+        const bankName = typeof body.bankName === "string" ? body.bankName.trim() : "";
+        const accountNumber = typeof body.accountNumber === "string" ? body.accountNumber.replace(/[\s-]/g,"") : "";
+        const accountName = typeof body.accountName === "string" ? body.accountName.trim() : "";
+
+        if (!Number.isSafeInteger(amount) || amount < 10000 || amount % 500 !== 0) {
+          return json({status:"gagal",pesan:"Minimal penarikan Rp10.000 dan harus kelipatan Rp500"},400);
+        }
+        if (bankName.length < 2 || bankName.length > 60 ||
+            !/^[0-9]{4,34}$/.test(accountNumber) ||
+            accountName.length < 2 || accountName.length > 100) {
+          return json({status:"gagal",pesan:"Data rekening tidak valid"},400);
+        }
+
+        const tersedia = await env.DB.prepare(`
+          SELECT id, reward
+          FROM campaign_tasks
+          WHERE promotor_uid = ?
+            AND status = 'disetujui'
+            AND NOT EXISTS (
+              SELECT 1 FROM withdrawal_items wi
+              WHERE wi.task_id = campaign_tasks.id
+            )
+          ORDER BY reviewed_at ASC, claimed_at ASC
+        `).bind(auth.uid).all();
+
+        const pilihan = [];
+        let total = 0;
+        for (const tugas of (tersedia.results || [])) {
+          if (total + tugas.reward <= amount) {
+            pilihan.push(tugas.id);
+            total += tugas.reward;
+          }
+          if (total === amount) break;
+        }
+
+        if (total !== amount) {
+          return json({status:"gagal",pesan:"Saldo disetujui yang tersedia belum mencukupi nominal penarikan"},400);
+        }
+
+        const id = crypto.randomUUID();
+        const waktu = new Date().toISOString();
+        const placeholders = pilihan.map(() => "?").join(",");
+
+        const hasil = await env.DB.batch([
+          env.DB.prepare(`
+            INSERT INTO withdrawal_requests
+              (id, promotor_uid, amount, bank_name, account_number, account_name, status, requested_at)
+            VALUES (?, ?, ?, ?, ?, ?, 'menunggu', ?)
+          `).bind(id, auth.uid, amount, bankName, accountNumber, accountName, waktu),
+
+          env.DB.prepare(`
+            INSERT INTO withdrawal_items (request_id, task_id)
+            SELECT ?, id FROM campaign_tasks
+            WHERE promotor_uid = ?
+              AND status = 'disetujui'
+              AND id IN (${placeholders})
+              AND NOT EXISTS (
+                SELECT 1 FROM withdrawal_items wi WHERE wi.task_id = campaign_tasks.id
+              )
+          `).bind(id, auth.uid, ...pilihan)
+        ]);
+
+        if (!hasil[1]?.meta || hasil[1].meta.changes !== pilihan.length) {
+          await env.DB.batch([
+            env.DB.prepare("DELETE FROM withdrawal_items WHERE request_id = ?").bind(id),
+            env.DB.prepare("DELETE FROM withdrawal_requests WHERE id = ?").bind(id)
+          ]);
+          return json({status:"gagal",pesan:"Saldo berubah saat pengajuan. Muat ulang saldo dan coba lagi."},409);
+        }
+
+        return json({
+          status:"berhasil",
+          requestId:id,
+          amount,
+          statusPenarikan:"menunggu",
+          pesan:"Permintaan tarik tunai berhasil dikirim dan menunggu pemeriksaan admin"
+        });
+      } catch (error) {
+        console.error("Gagal mengajukan tarik tunai:",error);
+        return json({status:"gagal",pesan:"Permintaan tarik tunai gagal diproses"},500);
       }
     }
 
@@ -520,6 +643,184 @@ export default {
     }
 
 
+    if (url.pathname === "/admin/withdrawals" && request.method === "GET") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database penarikan belum tersedia"},500);
+
+        const hasil = await env.DB.prepare(`
+          SELECT
+            wr.id, wr.promotor_uid, wr.amount,
+            wr.bank_name, wr.account_number, wr.account_name,
+            wr.status, wr.requested_at, wr.reviewed_at,
+            wr.paid_at, wr.rejection_reason,
+            COUNT(wi.task_id) AS jumlah_tugas
+          FROM withdrawal_requests wr
+          LEFT JOIN withdrawal_items wi ON wi.request_id = wr.id
+          GROUP BY wr.id
+          ORDER BY
+            CASE wr.status
+              WHEN 'menunggu' THEN 0
+              WHEN 'diproses' THEN 1
+              WHEN 'dibayar' THEN 2
+              ELSE 3
+            END,
+            wr.requested_at DESC
+          LIMIT 200
+        `).all();
+
+        return json({status:"berhasil",penarikan:hasil.results || []});
+      } catch (error) {
+        console.error("Gagal memuat permintaan penarikan:",error);
+        return json({status:"gagal",pesan:"Daftar penarikan gagal dimuat"},500);
+      }
+    }
+
+    if (url.pathname === "/admin/withdrawals/reject" && request.method === "POST") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database penarikan belum tersedia"},500);
+
+        const body = await request.json();
+        const requestId = typeof body.requestId === "string" ? body.requestId.trim() : "";
+        const alasan = typeof body.alasan === "string" ? body.alasan.trim() : "";
+
+        if (!requestId || requestId.length > 200 || alasan.length < 5 || alasan.length > 300) {
+          return json({status:"gagal",pesan:"ID penarikan atau alasan penolakan tidak valid"},400);
+        }
+
+        const waktu = new Date().toISOString();
+        const hasil = await env.DB.batch([
+          env.DB.prepare(`
+            UPDATE withdrawal_requests
+            SET status='ditolak', reviewed_at=?, reviewed_by=?, rejection_reason=?
+            WHERE id=? AND status IN ('menunggu','diproses')
+              AND EXISTS (
+                SELECT 1 FROM withdrawal_items
+                WHERE request_id=withdrawal_requests.id
+              )
+          `).bind(waktu,auth.uid,alasan,requestId),
+
+          env.DB.prepare(`
+            DELETE FROM withdrawal_items
+            WHERE request_id=?
+              AND EXISTS (
+                SELECT 1 FROM withdrawal_requests
+                WHERE id=? AND status='ditolak'
+                  AND reviewed_at=? AND reviewed_by=?
+              )
+          `).bind(requestId,requestId,waktu,auth.uid)
+        ]);
+
+        if (!hasil[0]?.meta || hasil[0].meta.changes !== 1 ||
+            !hasil[1]?.meta || hasil[1].meta.changes < 1) {
+          return json({status:"gagal",pesan:"Permintaan tidak ditemukan, sudah diproses, atau reservasi tugas gagal dilepaskan"},409);
+        }
+
+        return json({
+          status:"berhasil",
+          requestId,
+          pesan:"Penarikan ditolak dan saldo promotor telah dilepaskan kembali"
+        });
+      } catch (error) {
+        console.error("Gagal menolak penarikan:",error);
+        return json({status:"gagal",pesan:"Penolakan penarikan gagal diproses"},500);
+      }
+    }
+
+    if (url.pathname === "/admin/withdrawals/pay" && request.method === "POST") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database penarikan belum tersedia"},500);
+
+        const body = await request.json();
+        const requestId = typeof body.requestId === "string" ? body.requestId.trim() : "";
+
+        if (!requestId || requestId.length > 200 || body.konfirmasi !== true) {
+          return json({status:"gagal",pesan:"ID penarikan atau konfirmasi pembayaran tidak valid"},400);
+        }
+
+        const waktu = new Date().toISOString();
+        const hasil = await env.DB.batch([
+          env.DB.prepare(`
+            UPDATE withdrawal_requests
+            SET status='dibayar', paid_at=?, paid_by=?
+            WHERE id=? AND status IN ('menunggu','diproses')
+              AND amount = (
+                SELECT COALESCE(SUM(ct.reward),0)
+                FROM withdrawal_items wi
+                JOIN campaign_tasks ct ON ct.id=wi.task_id
+                WHERE wi.request_id=withdrawal_requests.id
+              )
+              AND (
+                SELECT COUNT(*)
+                FROM withdrawal_items wi
+                JOIN campaign_tasks ct ON ct.id=wi.task_id
+                WHERE wi.request_id=withdrawal_requests.id
+              ) = (
+                SELECT COUNT(*)
+                FROM withdrawal_items wi
+                JOIN campaign_tasks ct ON ct.id=wi.task_id
+                WHERE wi.request_id=withdrawal_requests.id
+                  AND ct.status='disetujui' AND ct.paid_at IS NULL
+              )
+              AND EXISTS (
+                SELECT 1 FROM withdrawal_items
+                WHERE request_id=withdrawal_requests.id
+              )
+          `).bind(waktu,auth.uid,requestId),
+
+          env.DB.prepare(`
+            UPDATE campaign_tasks
+            SET status='dibayar', paid_at=?, paid_by=?
+            WHERE status='disetujui' AND paid_at IS NULL
+              AND EXISTS (
+                SELECT 1
+                FROM withdrawal_items wi
+                JOIN withdrawal_requests wr ON wr.id=wi.request_id
+                WHERE wi.task_id=campaign_tasks.id
+                  AND wr.id=? AND wr.status='dibayar'
+                  AND wr.paid_at=? AND wr.paid_by=?
+              )
+          `).bind(waktu,auth.uid,requestId,waktu,auth.uid),
+
+          env.DB.prepare(`
+            INSERT INTO finance_transactions
+              (id,direction,category,amount,description,reference_id,actor_uid)
+            SELECT
+              id || ':pembayaran_promotor',
+              'keluar',
+              'pembayaran_promotor',
+              amount,
+              'Penarikan saldo promotor ' || id,
+              id,
+              ?
+            FROM withdrawal_requests
+            WHERE id=? AND status='dibayar'
+              AND paid_at=? AND paid_by=?
+          `).bind(auth.uid,requestId,waktu,auth.uid)
+        ]);
+
+        if (!hasil[0]?.meta || hasil[0].meta.changes !== 1 ||
+            !hasil[1]?.meta || hasil[1].meta.changes < 1 ||
+            !hasil[2]?.meta || hasil[2].meta.changes !== 1) {
+          return json({status:"gagal",pesan:"Penarikan tidak ditemukan, tidak valid, atau sudah diproses"},409);
+        }
+
+        return json({
+          status:"berhasil",
+          requestId,
+          pesan:"Pembayaran penarikan berhasil dicatat"
+        });
+      } catch (error) {
+        console.error("Gagal membayar penarikan:",error);
+        return json({status:"gagal",pesan:"Pembayaran penarikan gagal diproses"},500);
+      }
+    }
+
     if (url.pathname === "/admin/tasks" && request.method === "GET") {
       try {
         const auth = await verifikasiAdmin(request, env);
@@ -665,6 +966,12 @@ export default {
             UPDATE campaign_tasks
             SET status = 'dibayar', paid_at = ?, paid_by = ?
             WHERE id = ? AND status = 'disetujui' AND paid_at IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM withdrawal_items wi
+                JOIN withdrawal_requests wr ON wr.id = wi.request_id
+                WHERE wi.task_id = campaign_tasks.id
+                  AND wr.status IN ('menunggu','diproses')
+              )
           `).bind(waktu, auth.uid, taskId),
 
           env.DB.prepare(`

@@ -540,7 +540,17 @@ export default {
 
         if (!bukti) return json({status:"gagal",pesan:"Foto bukti tidak ditemukan"},404);
 
-        return new Response(bukti.image_data, {
+        const bytes = Array.isArray(bukti.image_data)
+          ? new Uint8Array(bukti.image_data)
+          : bukti.image_data instanceof ArrayBuffer
+            ? new Uint8Array(bukti.image_data)
+            : null;
+
+        if (!bytes || bytes.length === 0) {
+          return json({status:"gagal",pesan:"Data foto tidak valid"},500);
+        }
+
+        return new Response(bytes, {
           status:200,
           headers:{
             "Content-Type":bukti.mime_type,

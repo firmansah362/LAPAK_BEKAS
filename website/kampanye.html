@@ -74,12 +74,19 @@ Biaya layanan ditambahkan di luar anggaran promosi. Dana imbalan promotor tidak 
 <p id="pesan"></p>
 <button class="kembali" onclick="location.href='pengiklan.html'">Kembali ke Dashboard</button>
 </div>
+
+<div class="card" id="bagianKampanyeSaya">
+<h3>Kampanye Saya</h3>
+<p style="font-size:13px;color:#777">Pantau persetujuan kampanye dan pembayaran di sini.</p>
+<button type="button" id="tombolMuatKampanye">Muat Ulang Kampanye</button>
+<div id="daftarKampanye"><p>Memuat kampanye...</p></div>
+</div>
 </main>
 
 <script type="module">
 import {auth,db} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import {doc,getDoc,collection,addDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import {doc,getDoc,collection,addDoc,serverTimestamp,getDocs,query,where} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const form=document.getElementById("formKampanye");
 const pesan=document.getElementById("pesan");
@@ -88,6 +95,156 @@ let pengguna=null;
 let hasilSimulasi=null;
 
 const rupiah=(angka)=>"Rp"+angka.toLocaleString("id-ID");
+
+
+
+async function mintaAPI(path,token,options={}){
+const response=await fetch("https://viralink-api.firmansahisa787.workers.dev"+path,{
+...options,
+headers:{
+"Authorization":"Bearer "+token,
+...(options.headers||{})
+}
+});
+const hasil=await response.json();
+if(!response.ok)throw new Error(hasil.pesan||"Permintaan ke server gagal.");
+return hasil;
+}
+
+
+async function tampilkanPembayaran(k,kartu){
+if(k.status!=="disetujui"||k.paymentStatus==="dibayar")return;
+const token=await pengguna.getIdToken();
+const info=await mintaAPI("/campaign/payment-info",token);
+const bagian=document.createElement("div");
+bagian.style.marginTop="14px";
+const judul=document.createElement("h4");
+judul.textContent="Instruksi Pembayaran";
+bagian.appendChild(judul);
+if(info.bank_name){
+const rekening=document.createElement("p");
+rekening.textContent="Bank: "+info.bank_name+" | Rekening: "+info.account_number+" | Atas nama: "+info.account_name;
+bagian.appendChild(rekening);
+}
+if(info.instructions){
+const petunjuk=document.createElement("p");
+petunjuk.textContent=info.instructions;
+bagian.appendChild(petunjuk);
+}
+if(info.qris_available){
+const qrisLabel=document.createElement("p");
+qrisLabel.textContent="QRIS pembayaran:";
+bagian.appendChild(qrisLabel);
+const response=await fetch("https://viralink-api.firmansahisa787.workers.dev/campaign/payment-qris",{
+headers:{Authorization:"Bearer "+token}
+});
+if(response.ok){
+const gambar=document.createElement("img");
+gambar.src=URL.createObjectURL(await response.blob());
+gambar.style.cssText="display:block;max-width:240px;width:100%;height:auto;margin:10px auto;border-radius:10px";
+bagian.appendChild(gambar);
+}
+}
+const catatan=document.createElement("p");
+catatan.textContent="Total yang harus dibayar: "+rupiah(Number(k.totalTagihan)||0);
+bagian.appendChild(catatan);
+
+let statusBukti=null;
+try{
+const hasilBukti=await mintaAPI("/campaign/payment-proof-info?campaignId="+encodeURIComponent(k.id),token);
+statusBukti=hasilBukti.bukti;
+}catch(error){
+if(!error.message.toLowerCase().includes("belum diunggah")){
+throw error;
+}
+}
+
+if(statusBukti){
+const statusTeks=document.createElement("p");
+if(statusBukti.status==="menunggu"){
+statusTeks.textContent="Bukti pembayaran sedang diperiksa Admin. Tunggu hasil pemeriksaan.";
+}else if(statusBukti.status==="diterima"){
+statusTeks.textContent="Bukti diterima Admin. Menunggu konfirmasi pembayaran.";
+}else if(statusBukti.status==="ditolak"){
+statusTeks.textContent="Bukti ditolak Admin. Alasan: "+(statusBukti.rejection_reason||"Tidak ada keterangan.");
+}
+bagian.appendChild(statusTeks);
+if(statusBukti.status!=="ditolak"){
+kartu.appendChild(bagian);
+return;
+}
+}
+
+const label=document.createElement("label");
+label.textContent="Unggah foto bukti transfer (JPG, PNG, atau WebP; maksimal 1,3 MB)";
+bagian.appendChild(label);
+const file=document.createElement("input");
+file.type="file";
+file.accept="image/jpeg,image/png,image/webp";
+bagian.appendChild(file);
+const tombol=document.createElement("button");
+tombol.type="button";
+tombol.textContent="Kirim Bukti Pembayaran";
+tombol.addEventListener("click",async()=>{
+if(!file.files[0]){
+alert("Pilih foto bukti transfer terlebih dahulu.");
+return;
+}
+if(file.files[0].size>1300000){
+alert("Ukuran foto maksimal 1,3 MB.");
+return;
+}
+tombol.disabled=true;
+tombol.textContent="Mengirim...";
+try{
+const data=new FormData();
+data.append("campaignId",k.id);
+data.append("foto",file.files[0]);
+await mintaAPI("/campaign/payment-proof",token,{method:"POST",body:data});
+alert("Bukti pembayaran berhasil dikirim dan menunggu pemeriksaan Admin.");
+await muatKampanyeSaya();
+}catch(error){
+alert("Gagal mengirim bukti: "+error.message);
+tombol.disabled=false;
+tombol.textContent="Kirim Bukti Pembayaran";
+}
+});
+bagian.appendChild(tombol);
+kartu.appendChild(bagian);
+}
+
+async function muatKampanyeSaya(){
+const daftar=document.getElementById("daftarKampanye");
+if(!pengguna){daftar.textContent="Akun belum siap.";return;}
+daftar.textContent="Memuat kampanye...";
+try{
+const hasil=await getDocs(query(collection(db,"campaigns"),where("pengiklanUid","==",pengguna.uid)));
+if(hasil.empty){daftar.textContent="Belum ada kampanye.";return;}
+const data=hasil.docs.map(d=>({id:d.id,...d.data()}));
+data.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+daftar.innerHTML="";
+for(const k of data){
+const kartu=document.createElement("div");
+kartu.className="info";
+const judul=document.createElement("strong");
+judul.textContent=k.nama||"Kampanye";
+const status=document.createElement("p");
+status.textContent="Status: "+(k.status||"belum diketahui");
+const tagihan=document.createElement("p");
+tagihan.textContent="Total tagihan: "+rupiah(Number(k.totalTagihan)||0);
+const pembayaran=document.createElement("p");
+pembayaran.textContent="Pembayaran: "+(k.paymentStatus==="dibayar"?"Sudah dikonfirmasi Admin":"Belum dikonfirmasi");
+kartu.append(judul,status,tagihan,pembayaran);
+daftar.appendChild(kartu);
+if(k.status==="disetujui"&&k.paymentStatus!=="dibayar"){
+try{await tampilkanPembayaran(k,kartu);}
+catch(error){const gagal=document.createElement("p");gagal.textContent="Informasi pembayaran gagal dimuat: "+error.message;kartu.appendChild(gagal);}
+}
+}
+}catch(error){
+daftar.textContent="Gagal memuat kampanye: "+error.message;
+}
+}
 
 function hitung(){
 const anggaran=Number(anggaranInput.value)||0;
@@ -165,10 +322,13 @@ location.href="akun.html";
 return;
 }
 pengguna=user;
+await muatKampanyeSaya();
 }catch(error){
 pesan.textContent="Gagal memeriksa akun: "+error.message;
 }
 });
+
+document.getElementById("tombolMuatKampanye").addEventListener("click",muatKampanyeSaya);
 
 form.addEventListener("submit",async(e)=>{
 e.preventDefault();
@@ -211,9 +371,11 @@ pengiklanUid:pengguna.uid,
 status:"menunggu_pemeriksaan",
 createdAt:serverTimestamp()
 });
-pesan.textContent="Pengajuan berhasil dikirim dan menunggu pemeriksaan admin. Tagihan masih berupa simulasi dan belum dibayar.";
+pesan.textContent="Pengajuan berhasil dikirim dan menunggu pemeriksaan Admin. Instruksi pembayaran tersedia setelah kampanye disetujui.";
 form.reset();
+hasilSimulasi=null;
 hitung();
+await muatKampanyeSaya();
 }catch(error){
 pesan.textContent="Pengajuan belum dapat disimpan. Aturan keamanan database perlu diperbarui terlebih dahulu. ("+error.code+")";
 }

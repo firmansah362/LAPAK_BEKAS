@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pembayaran Pengiklan - ViraLink Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5fb;font-family:Arial;color:#25243a}
+header{background:#5425a8;color:white;padding:20px}
+main{max-width:800px;margin:20px auto;padding:15px}
+.card{background:white;padding:16px;margin:12px 0;border-radius:12px;box-shadow:0 2px 8px #0000000c}
+button{padding:11px 15px;border:0;border-radius:8px;cursor:pointer;background:#6035bd;color:white;margin:4px 4px 4px 0}
+.secondary{background:#e9e3f8;color:#48218c}
+input,textarea{width:100%;padding:11px;border:1px solid #ccc;border-radius:8px;margin:7px 0 14px;font:inherit}
+label{font-weight:bold}
+.info{font-size:13px;line-height:1.7}
+#qrisPreview{display:block;max-width:100%;max-height:350px;margin-top:12px}
+#pesan{margin:15px 0}
+</style>
+</head>
+<body>
+<header>
+<h2>Pembayaran Pengiklan</h2>
+<div id="email">Memeriksa Admin...</div>
+</header>
+<main>
+<button class="secondary" onclick="location.href='dashboard.html'">← Dashboard</button>
+<button id="muat">Muat Ulang</button>
+
+<section class="card">
+<h3>Rekening Bank</h3>
+<label for="bank">Nama Bank</label>
+<input id="bank" maxlength="100" placeholder="Contoh: BCA, BRI, BNI, Mandiri">
+<label for="nomor">Nomor Rekening</label>
+<input id="nomor" maxlength="50" placeholder="Nomor rekening Admin">
+<label for="pemilik">Nama Pemilik Rekening</label>
+<input id="pemilik" maxlength="100" placeholder="Nama pemilik rekening">
+<label for="instruksi">Instruksi Pembayaran</label>
+<textarea id="instruksi" rows="4" maxlength="1000" placeholder="Petunjuk pembayaran untuk pengiklan"></textarea>
+<button id="simpanRekening">Simpan Rekening</button>
+<p id="pesanRekening" class="info"></p>
+</section>
+
+<section class="card">
+<h3>QRIS Pembayaran</h3>
+<p class="info">Pilih gambar QRIS resmi milik Admin. Format JPG, PNG, atau WebP. Maksimal 1,3 MB.</p>
+<input id="fotoQris" type="file" accept="image/jpeg,image/png,image/webp">
+<img id="qrisPreview" alt="Pratinjau QRIS" hidden>
+<button id="simpanQris">Simpan QRIS</button>
+<button id="hapusPilihan" class="secondary" type="button">Batal Pilihan</button>
+<p id="pesanQris" class="info"></p>
+</section>
+
+<p id="pesan">Memuat pengaturan...</p>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const API="https://viralink-api.firmansahisa787.workers.dev";
+const $=id=>document.getElementById(id);
+let pengguna=null,token=null,alamatQris=null;
+
+async function panggil(path,opsi={}){
+ const hasil=await fetch(API+path,{
+  ...opsi,
+  headers:{
+   "Authorization":"Bearer "+token,
+   ...(opsi.headers||{})
+  }
+ });
+ const tipe=hasil.headers.get("content-type")||"";
+ if(!hasil.ok){
+  if(tipe.includes("application/json")){
+   const data=await hasil.json();
+   throw new Error(data.pesan||"Permintaan gagal");
+  }
+  throw new Error("Permintaan gagal");
+ }
+ if(tipe.includes("application/json")){
+  const data=await hasil.json();
+  if(data.status!=="berhasil")throw new Error(data.pesan||"Permintaan gagal");
+  return data;
+ }
+ return hasil;
+}
+
+function bersihkanPreview(){
+ if(alamatQris)URL.revokeObjectURL(alamatQris);
+ alamatQris=null;
+ $("qrisPreview").removeAttribute("src");
+ $("qrisPreview").hidden=true;
+}
+
+async function muatPengaturan(){
+ try{
+  token=await pengguna.getIdToken(true);
+  const data=await panggil("/admin/campaign-payment-settings");
+  $("bank").value=data.bank_name||"";
+  $("nomor").value=data.account_number||"";
+  $("pemilik").value=data.account_name||"";
+  $("instruksi").value=data.instructions||"";
+
+  bersihkanPreview();
+  if(data.qris_available){
+   const hasil=await fetch(API+"/admin/campaign-payment-qris",{
+    headers:{"Authorization":"Bearer "+token}
+   });
+   if(!hasil.ok)throw new Error("QRIS tersimpan tetapi gagal dimuat");
+   const blob=await hasil.blob();
+   alamatQris=URL.createObjectURL(blob);
+   $("qrisPreview").src=alamatQris;
+   $("qrisPreview").hidden=false;
+  }
+  $("pesan").textContent="Pengaturan pembayaran berhasil dimuat.";
+ }catch(error){
+  $("pesan").textContent="Gagal memuat: "+error.message;
+ }
+}
+
+async function simpanRekening(){
+ try{
+  token=await pengguna.getIdToken(true);
+  await panggil("/admin/campaign-payment-settings",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    bank_name:$("bank").value.trim(),
+    account_number:$("nomor").value.trim(),
+    account_name:$("pemilik").value.trim(),
+    instructions:$("instruksi").value.trim()
+   })
+  });
+  $("pesanRekening").textContent="Informasi rekening berhasil disimpan.";
+ }catch(error){
+  $("pesanRekening").textContent="Gagal menyimpan: "+error.message;
+ }
+}
+
+async function simpanQris(){
+ const foto=$("fotoQris").files[0];
+ if(!foto){
+  $("pesanQris").textContent="Pilih gambar QRIS terlebih dahulu.";
+  return;
+ }
+ if(!["image/jpeg","image/png","image/webp"].includes(foto.type)){
+  $("pesanQris").textContent="Format harus JPG, PNG, atau WebP.";
+  return;
+ }
+ if(foto.size<=0||foto.size>1300000){
+  $("pesanQris").textContent="Ukuran gambar maksimal 1,3 MB.";
+  return;
+ }
+
+ try{
+  token=await pengguna.getIdToken(true);
+  const form=new FormData();
+  form.append("foto",foto);
+  await panggil("/admin/campaign-payment-qris",{
+   method:"POST",
+   body:form
+  });
+  $("pesanQris").textContent="QRIS berhasil disimpan.";
+  $("fotoQris").value="";
+  await muatPengaturan();
+ }catch(error){
+  $("pesanQris").textContent="Gagal menyimpan QRIS: "+error.message;
+ }
+}
+
+$("fotoQris").addEventListener("change",()=>{
+ bersihkanPreview();
+ const foto=$("fotoQris").files[0];
+ if(!foto)return;
+ if(!["image/jpeg","image/png","image/webp"].includes(foto.type)||foto.size>1300000){
+  $("pesanQris").textContent="Format tidak valid atau ukuran melebihi 1,3 MB.";
+  $("fotoQris").value="";
+  return;
+ }
+ alamatQris=URL.createObjectURL(foto);
+ $("qrisPreview").src=alamatQris;
+ $("qrisPreview").hidden=false;
+ $("pesanQris").textContent="Pratinjau gambar. Tekan Simpan QRIS untuk menyimpan.";
+});
+
+$("hapusPilihan").onclick=()=>{
+ $("fotoQris").value="";
+ bersihkanPreview();
+ $("pesanQris").textContent="Pilihan gambar dibatalkan. QRIS tersimpan di server tidak dihapus.";
+};
+
+$("simpanRekening").onclick=simpanRekening;
+$("simpanQris").onclick=simpanQris;
+$("muat").onclick=muatPengaturan;
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.href="index.html";
+  return;
+ }
+ pengguna=user;
+ $("email").textContent=user.email||"";
+ try{
+  const snap=await getDoc(doc(db,"admins",user.uid));
+  if(user.uid!=="R3rzW1x8eATobfL7dczfX1fKP8F2"||!snap.exists()||snap.data().aktif!==true){
+   alert("Akses khusus admin aktif.");
+   location.href="index.html";
+   return;
+  }
+  await muatPengaturan();
+ }catch(error){
+  $("pesan").textContent="Pemeriksaan Admin gagal: "+error.message;
+ }
+});
+</script>
+</body>
+</html>

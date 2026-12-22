@@ -181,45 +181,173 @@ onAuthStateChanged(auth,async(user)=>{
    const areaPembayaran = document.createElement("div");
    areaPembayaran.style.marginTop = "20px";
 
-   const tombolBayar = document.createElement("button");
-   tombolBayar.textContent = "Konfirmasi Pembayaran";
-   tombolBayar.style.background = "#16834a";
+   const judulBukti = document.createElement("h3");
+   judulBukti.textContent = "Pemeriksaan Bukti Pembayaran";
+   areaPembayaran.appendChild(judulBukti);
 
-   tombolBayar.addEventListener("click", async () => {
-    if(!confirm("Konfirmasi pembayaran kampanye ini? Anggaran dan biaya layanan akan dicatat ke Keuangan.")) return;
+   const token = await user.getIdToken();
+   const dasar = "https://viralink-api.firmansahisa787.workers.dev";
+   const parameter = "?campaignId=" + encodeURIComponent(id);
 
-    tombolBayar.disabled = true;
-    pesan.textContent = "Mencatat pembayaran...";
+   const infoResponse = await fetch(
+    dasar + "/admin/campaign-payment-proof-info" + parameter,
+    {headers:{"Authorization":"Bearer " + token}}
+   );
 
-    try {
-     const token = await user.getIdToken();
-     const response = await fetch(
-      "https://viralink-api.firmansahisa787.workers.dev/campaign/payment-confirm",
-      {
-       method: "POST",
-       headers: {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer " + token
-       },
-       body: JSON.stringify({ campaignId: id })
+   if(infoResponse.status === 404){
+    const keterangan = document.createElement("p");
+    keterangan.textContent = "Belum ada bukti pembayaran yang diunggah pengiklan.";
+    areaPembayaran.appendChild(keterangan);
+   }else{
+    const info = await infoResponse.json();
+    if(!infoResponse.ok || info.status !== "berhasil"){
+     throw new Error(info.pesan || "Informasi bukti gagal dimuat.");
+    }
+
+    const bukti = info.bukti;
+
+    const statusBukti = document.createElement("p");
+    statusBukti.textContent = "Status bukti: " + bukti.status;
+    statusBukti.style.fontWeight = "bold";
+    areaPembayaran.appendChild(statusBukti);
+
+    const waktuUpload = document.createElement("p");
+    waktuUpload.textContent = "Waktu unggah: " + new Date(bukti.uploaded_at).toLocaleString("id-ID");
+    areaPembayaran.appendChild(waktuUpload);
+
+    const fotoResponse = await fetch(
+     dasar + "/admin/campaign-payment-proof" + parameter,
+     {headers:{"Authorization":"Bearer " + token}}
+    );
+
+    if(!fotoResponse.ok){
+     throw new Error("Foto bukti pembayaran gagal dimuat.");
+    }
+
+    const fotoURL = URL.createObjectURL(await fotoResponse.blob());
+    const foto = document.createElement("img");
+    foto.src = fotoURL;
+    foto.alt = "Bukti pembayaran pengiklan";
+    foto.style.display = "block";
+    foto.style.width = "100%";
+    foto.style.maxWidth = "500px";
+    foto.style.height = "auto";
+    foto.style.margin = "12px 0";
+    foto.style.borderRadius = "10px";
+    foto.style.border = "1px solid #ddd";
+    areaPembayaran.appendChild(foto);
+
+    if(bukti.status === "ditolak"){
+     const alasan = document.createElement("p");
+     alasan.textContent = "Alasan penolakan: " + (bukti.rejection_reason || "-");
+     areaPembayaran.appendChild(alasan);
+    }
+
+    async function periksaBukti(keputusan){
+     let alasan = "";
+     if(keputusan === "ditolak"){
+      alasan = prompt("Masukkan alasan penolakan bukti:");
+      if(alasan === null) return;
+      alasan = alasan.trim();
+      if(!alasan){
+       alert("Alasan penolakan wajib diisi.");
+       return;
       }
-     );
-
-     const hasilAPI = await response.json();
-
-     if(!response.ok || hasilAPI.status !== "berhasil"){
-      throw new Error(hasilAPI.pesan || "Pembayaran gagal dicatat.");
      }
 
-     alert(hasilAPI.pesan);
-     location.reload();
-    } catch(error) {
-     pesan.textContent = "Gagal mencatat pembayaran: " + error.message;
-     tombolBayar.disabled = false;
-    }
-   });
+     if(!confirm(keputusan === "diterima"
+       ? "Terima bukti pembayaran ini setelah mencocokkannya dengan uang yang benar-benar masuk?"
+       : "Tolak bukti pembayaran ini?")) return;
 
-   areaPembayaran.appendChild(tombolBayar);
+     tombolTerima.disabled = true;
+     tombolTolak.disabled = true;
+     pesan.textContent = "Menyimpan pemeriksaan bukti...";
+
+     try{
+      const hasil = await fetch(dasar + "/admin/campaign-payment-review",{
+       method:"POST",
+       headers:{
+        "Content-Type":"application/json",
+        "Authorization":"Bearer " + token
+       },
+       body:JSON.stringify({
+        campaignId:id,
+        keputusan:keputusan,
+        alasan:alasan
+       })
+      });
+
+      const dataHasil = await hasil.json();
+      if(!hasil.ok || dataHasil.status !== "berhasil"){
+       throw new Error(dataHasil.pesan || "Pemeriksaan gagal.");
+      }
+
+      alert(dataHasil.pesan);
+      location.reload();
+     }catch(error){
+      pesan.textContent = "Gagal memeriksa bukti: " + error.message;
+      tombolTerima.disabled = false;
+      tombolTolak.disabled = false;
+     }
+    }
+
+    if(bukti.status === "menunggu"){
+     const tombolTerima = document.createElement("button");
+     tombolTerima.textContent = "Terima Bukti";
+     tombolTerima.style.background = "#16834a";
+     tombolTerima.style.marginRight = "8px";
+     tombolTerima.addEventListener("click",()=>periksaBukti("diterima"));
+
+     const tombolTolak = document.createElement("button");
+     tombolTolak.textContent = "Tolak Bukti";
+     tombolTolak.style.background = "#c0392b";
+     tombolTolak.addEventListener("click",()=>periksaBukti("ditolak"));
+
+     areaPembayaran.append(tombolTerima,tombolTolak);
+    }
+
+    if(bukti.status === "diterima"){
+     const catatan = document.createElement("p");
+     catatan.textContent = "Bukti telah diterima. Pastikan uang benar-benar masuk ke rekening atau QRIS Admin sebelum mencatat pembayaran.";
+     areaPembayaran.appendChild(catatan);
+
+     const tombolBayar = document.createElement("button");
+     tombolBayar.textContent = "Konfirmasi Pembayaran";
+     tombolBayar.style.background = "#16834a";
+
+     tombolBayar.addEventListener("click",async()=>{
+      if(!confirm("Pastikan uang benar-benar sudah masuk. Catat pembayaran kampanye ini ke Keuangan?")) return;
+
+      tombolBayar.disabled = true;
+      pesan.textContent = "Mencatat pembayaran...";
+
+      try{
+       const response = await fetch(dasar + "/campaign/payment-confirm",{
+        method:"POST",
+        headers:{
+         "Content-Type":"application/json",
+         "Authorization":"Bearer " + token
+        },
+        body:JSON.stringify({campaignId:id})
+       });
+
+       const hasilAPI = await response.json();
+       if(!response.ok || hasilAPI.status !== "berhasil"){
+        throw new Error(hasilAPI.pesan || "Pembayaran gagal dicatat.");
+       }
+
+       alert(hasilAPI.pesan);
+       location.reload();
+      }catch(error){
+       pesan.textContent = "Gagal mencatat pembayaran: " + error.message;
+       tombolBayar.disabled = false;
+      }
+     });
+
+     areaPembayaran.appendChild(tombolBayar);
+    }
+   }
+
    detail.appendChild(areaPembayaran);
   }
 

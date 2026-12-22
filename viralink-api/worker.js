@@ -103,6 +103,31 @@ async function verifikasiPromotor(request, env) {
   return auth;
 }
 
+
+async function verifikasiPengiklan(request, env) {
+  const auth = await verifikasiToken(request, env);
+  if (!auth.ok) return auth;
+
+  const profilUrl =
+    `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/users/${auth.uid}`;
+
+  const response = await fetch(profilUrl, {
+    headers: { Authorization: `Bearer ${auth.token}` }
+  });
+
+  if (!response.ok) {
+    return { ok: false, status: 403, pesan: "Profil pengiklan tidak dapat diperiksa" };
+  }
+
+  const profil = await response.json();
+
+  if (profil.fields?.role?.stringValue !== "pengiklan") {
+    return { ok: false, status: 403, pesan: "Fitur ini khusus pengiklan" };
+  }
+
+  return auth;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -149,6 +174,223 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/admin/campaign-payment-settings" && request.method === "POST") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database pembayaran belum tersedia"},500);
+
+        const body = await request.json();
+        const bankName = String(body.bank_name || "").trim().slice(0,100);
+        const accountNumber = String(body.account_number || "").trim().slice(0,50);
+        const accountName = String(body.account_name || "").trim().slice(0,100);
+        const instructions = String(body.instructions || "").trim().slice(0,1000);
+
+        if ((bankName || accountNumber || accountName) &&
+            (!bankName || !accountNumber || !accountName)) {
+          return json({status:"gagal",pesan:"Nama bank, nomor rekening, dan nama pemilik harus diisi bersama"},400);
+        }
+
+        await env.DB.prepare(`
+          UPDATE campaign_payment_settings
+          SET bank_name=?, account_number=?, account_name=?,
+              instructions=?, updated_at=?, updated_by=?
+          WHERE id=1
+        `).bind(
+          bankName || null,
+          accountNumber || null,
+          accountName || null,
+          instructions || null,
+          new Date().toISOString(),
+          auth.uid
+        ).run();
+
+        return json({status:"berhasil",pesan:"Informasi rekening berhasil disimpan"});
+      } catch (error) {
+        console.error("Gagal menyimpan rekening pembayaran:",error);
+        return json({status:"gagal",pesan:"Pengaturan rekening gagal disimpan"},500);
+      }
+    }
+
+    if (url.pathname === "/admin/campaign-payment-qris" && request.method === "POST") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database pembayaran belum tersedia"},500);
+
+        const form = await request.formData();
+        const foto = form.get("foto");
+
+        if (!foto || typeof foto.arrayBuffer !== "function") {
+          return json({status:"gagal",pesan:"Foto QRIS wajib dipilih"},400);
+        }
+
+        const tipe = foto.type || "";
+        if (!["image/jpeg","image/png","image/webp"].includes(tipe)) {
+          return json({status:"gagal",pesan:"Format QRIS harus JPG, PNG, atau WebP"},400);
+        }
+
+        if (foto.size <= 0 || foto.size > 1300000) {
+          return json({status:"gagal",pesan:"Ukuran QRIS maksimal 1,3 MB"},413);
+        }
+
+        const bytes = await foto.arrayBuffer();
+
+        await env.DB.prepare(`
+          UPDATE campaign_payment_settings
+          SET qris_mime_type=?, qris_file_size=?, qris_image=?,
+              updated_at=?, updated_by=?
+          WHERE id=1
+        `).bind(tipe,foto.size,bytes,new Date().toISOString(),auth.uid).run();
+
+        return json({status:"berhasil",pesan:"QRIS berhasil disimpan"});
+      } catch (error) {
+        console.error("Gagal menyimpan QRIS:",error);
+        return json({status:"gagal",pesan:"QRIS gagal disimpan"},500);
+      }
+    }
+
+    if (url.pathname === "/admin/campaign-payment-settings" && request.method === "GET") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database pembayaran belum tersedia"},500);
+
+        const data = await env.DB.prepare(
+          "SELECT bank_name, account_number, account_name, instructions, qris_mime_type FROM campaign_payment_settings WHERE id=1"
+        ).first();
+
+        if (!data) return json({status:"gagal",pesan:"Pengaturan belum tersedia"},404);
+
+        return json({
+          status:"berhasil",
+          bank_name:data.bank_name || "",
+          account_number:data.account_number || "",
+          account_name:data.account_name || "",
+          instructions:data.instructions || "",
+          qris_available:!!data.qris_mime_type
+        });
+      } catch (error) {
+        console.error("Gagal memuat pengaturan pembayaran Admin:",error);
+        return json({status:"gagal",pesan:"Pengaturan pembayaran gagal dimuat"},500);
+      }
+    }
+
+    if (url.pathname === "/admin/campaign-payment-qris" && request.method === "GET") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database pembayaran belum tersedia"},500);
+
+        const qris = await env.DB.prepare(
+          "SELECT qris_mime_type, qris_image FROM campaign_payment_settings WHERE id=1"
+        ).first();
+
+        if (!qris || !qris.qris_image || !qris.qris_mime_type) {
+          return json({status:"gagal",pesan:"Gambar QRIS belum tersedia"},404);
+        }
+
+        const bytes = Array.isArray(qris.qris_image)
+          ? new Uint8Array(qris.qris_image)
+          : qris.qris_image instanceof ArrayBuffer
+            ? new Uint8Array(qris.qris_image)
+            : null;
+
+        if (!bytes || bytes.length === 0 || bytes.length > 1300000) {
+          return json({status:"gagal",pesan:"Data QRIS tidak valid"},500);
+        }
+
+        return new Response(bytes, {
+          status:200,
+          headers:{
+            "Content-Type":qris.qris_mime_type,
+            "Content-Disposition":"inline",
+            "Cache-Control":"no-store",
+            "X-Content-Type-Options":"nosniff",
+            "Access-Control-Allow-Origin":IZIN_ASAL,
+            "Access-Control-Allow-Methods":"GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers":"Content-Type, Authorization",
+            "Vary":"Origin"
+          }
+        });
+      } catch (error) {
+        console.error("Gagal memuat QRIS Admin:",error);
+        return json({status:"gagal",pesan:"Gambar QRIS gagal dimuat"},500);
+      }
+    }
+
+    if (url.pathname === "/campaign/payment-info" && request.method === "GET") {
+      try {
+        const auth = await verifikasiPengiklan(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database pembayaran belum tersedia"},500);
+
+        const pengaturan = await env.DB.prepare(
+          "SELECT bank_name, account_number, account_name, instructions, qris_mime_type FROM campaign_payment_settings WHERE id=1"
+        ).first();
+
+        if (!pengaturan) {
+          return json({status:"gagal",pesan:"Informasi pembayaran belum tersedia"},404);
+        }
+
+        return json({
+          status:"berhasil",
+          bank_name:pengaturan.bank_name || "",
+          account_number:pengaturan.account_number || "",
+          account_name:pengaturan.account_name || "",
+          instructions:pengaturan.instructions || "",
+          qris_available:!!pengaturan.qris_mime_type,
+          qris_url:pengaturan.qris_mime_type ? "/campaign/payment-qris" : ""
+        });
+      } catch (error) {
+        console.error("Gagal memuat informasi pembayaran:",error);
+        return json({status:"gagal",pesan:"Informasi pembayaran gagal dimuat"},500);
+      }
+    }
+
+    if (url.pathname === "/campaign/payment-qris" && request.method === "GET") {
+      try {
+        const auth = await verifikasiPengiklan(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database pembayaran belum tersedia"},500);
+
+        const qris = await env.DB.prepare(
+          "SELECT qris_mime_type, qris_image FROM campaign_payment_settings WHERE id=1"
+        ).first();
+
+        if (!qris || !qris.qris_image || !qris.qris_mime_type) {
+          return json({status:"gagal",pesan:"Gambar QRIS belum tersedia"},404);
+        }
+
+        const bytes = Array.isArray(qris.qris_image)
+          ? new Uint8Array(qris.qris_image)
+          : qris.qris_image instanceof ArrayBuffer
+            ? new Uint8Array(qris.qris_image)
+            : null;
+
+        if (!bytes || bytes.length === 0 || bytes.length > 1300000) {
+          return json({status:"gagal",pesan:"Data QRIS tidak valid"},500);
+        }
+
+        return new Response(bytes, {
+          status:200,
+          headers:{
+            "Content-Type":qris.qris_mime_type,
+            "Content-Disposition":"inline",
+            "Cache-Control":"no-store",
+            "X-Content-Type-Options":"nosniff",
+            "Access-Control-Allow-Origin":IZIN_ASAL,
+            "Access-Control-Allow-Methods":"GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers":"Content-Type, Authorization",
+            "Vary":"Origin"
+          }
+        });
+      } catch (error) {
+        console.error("Gagal memuat QRIS:",error);
+        return json({status:"gagal",pesan:"Gambar QRIS gagal dimuat"},500);
+      }
+    }
 
     if (url.pathname === "/withdrawals/fee" && request.method === "GET") {
       try {
@@ -1228,6 +1470,240 @@ export default {
     }
 
 
+    if (url.pathname === "/campaign/payment-proof" && request.method === "POST") {
+      try {
+        const auth = await verifikasiPengiklan(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database pembayaran belum tersedia"},500);
+
+        const form = await request.formData();
+        const campaignId = String(form.get("campaignId") || "").trim();
+        const foto = form.get("foto");
+
+        if (!campaignId || !foto || typeof foto.arrayBuffer !== "function") {
+          return json({status:"gagal",pesan:"ID kampanye dan foto bukti wajib diisi"},400);
+        }
+
+        const dokumenUrl =
+          `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/campaigns/${encodeURIComponent(campaignId)}`;
+
+        const cek = await fetch(dokumenUrl, {
+          headers:{Authorization:`Bearer ${auth.token}`}
+        });
+
+        if (!cek.ok) return json({status:"gagal",pesan:"Kampanye tidak ditemukan"},404);
+
+        const kampanye = await cek.json();
+        const fields = kampanye.fields || {};
+
+        if (fields.pengiklanUid?.stringValue !== auth.uid) {
+          return json({status:"gagal",pesan:"Kampanye bukan milik akun ini"},403);
+        }
+
+        if (fields.status?.stringValue !== "disetujui") {
+          return json({status:"gagal",pesan:"Kampanye harus disetujui Admin sebelum membayar"},409);
+        }
+
+        if (fields.paymentStatus?.stringValue === "dibayar") {
+          return json({status:"gagal",pesan:"Pembayaran kampanye sudah dikonfirmasi"},409);
+        }
+
+        const tipe = foto.type || "";
+        if (!["image/jpeg","image/png","image/webp"].includes(tipe)) {
+          return json({status:"gagal",pesan:"Format foto harus JPG, PNG, atau WebP"},400);
+        }
+
+        if (foto.size <= 0 || foto.size > 1300000) {
+          return json({status:"gagal",pesan:"Ukuran foto maksimal 1,3 MB"},413);
+        }
+
+        const bytes = await foto.arrayBuffer();
+        const waktu = new Date().toISOString();
+
+        const hasil = await env.DB.prepare(`
+          INSERT INTO campaign_payment_proofs
+            (campaign_id,advertiser_uid,mime_type,file_size,image_data,status,uploaded_at,reviewed_at,reviewed_by,rejection_reason)
+          VALUES (?,?,?,?,?,'menunggu',?,NULL,NULL,NULL)
+          ON CONFLICT(campaign_id) DO UPDATE SET
+            advertiser_uid=excluded.advertiser_uid,
+            mime_type=excluded.mime_type,
+            file_size=excluded.file_size,
+            image_data=excluded.image_data,
+            status='menunggu',
+            uploaded_at=excluded.uploaded_at,
+            reviewed_at=NULL,
+            reviewed_by=NULL,
+            rejection_reason=NULL
+          WHERE campaign_payment_proofs.status='ditolak'
+        `).bind(campaignId,auth.uid,tipe,foto.size,bytes,waktu).run();
+
+        if (!hasil.meta?.changes) {
+          return json({status:"gagal",pesan:"Bukti sudah pernah dikirim dan masih menunggu pemeriksaan"},409);
+        }
+
+        return json({status:"berhasil",pesan:"Bukti pembayaran berhasil diunggah dan menunggu pemeriksaan Admin"});
+      } catch (error) {
+        console.error("Gagal mengunggah bukti pembayaran kampanye:",error);
+        return json({status:"gagal",pesan:"Unggah bukti pembayaran gagal"},500);
+      }
+    }
+
+
+    if (url.pathname === "/campaign/payment-proof-info" && request.method === "GET") {
+      try {
+        const auth = await verifikasiPengiklan(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database pembayaran belum tersedia"},500);
+
+        const campaignId = url.searchParams.get("campaignId");
+        if (!campaignId) return json({status:"gagal",pesan:"ID kampanye wajib diisi"},400);
+
+        const dokumenUrl =
+          `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/campaigns/${encodeURIComponent(campaignId)}`;
+        const cek = await fetch(dokumenUrl, {
+          headers:{Authorization:`Bearer ${auth.token}`}
+        });
+
+        if (!cek.ok) return json({status:"gagal",pesan:"Kampanye tidak ditemukan"},404);
+
+        const kampanye = await cek.json();
+        if (kampanye.fields?.pengiklanUid?.stringValue !== auth.uid) {
+          return json({status:"gagal",pesan:"Kampanye bukan milik akun ini"},403);
+        }
+
+        const bukti = await env.DB.prepare(`
+          SELECT status, uploaded_at, reviewed_at, rejection_reason
+          FROM campaign_payment_proofs
+          WHERE campaign_id=? AND advertiser_uid=?
+        `).bind(campaignId,auth.uid).first();
+
+        if (!bukti) return json({status:"gagal",pesan:"Bukti pembayaran belum diunggah"},404);
+
+        return json({status:"berhasil",bukti});
+      } catch (error) {
+        console.error("Gagal memuat status bukti pengiklan:",error);
+        return json({status:"gagal",pesan:"Status bukti pembayaran gagal dimuat"},500);
+      }
+    }
+
+    if (url.pathname === "/admin/campaign-payment-proof-info" && request.method === "GET") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database pembayaran belum tersedia"},500);
+
+        const campaignId = url.searchParams.get("campaignId");
+        if (!campaignId) return json({status:"gagal",pesan:"ID kampanye wajib diisi"},400);
+
+        const bukti = await env.DB.prepare(`
+          SELECT status, uploaded_at, reviewed_at, rejection_reason
+          FROM campaign_payment_proofs
+          WHERE campaign_id=?
+        `).bind(campaignId).first();
+
+        if (!bukti) return json({status:"gagal",pesan:"Bukti pembayaran belum diunggah"},404);
+
+        return json({status:"berhasil",bukti});
+      } catch (error) {
+        console.error("Gagal memuat informasi bukti pembayaran:",error);
+        return json({status:"gagal",pesan:"Informasi bukti pembayaran gagal dimuat"},500);
+      }
+    }
+
+    if (url.pathname === "/admin/campaign-payment-proof" && request.method === "GET") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database pembayaran belum tersedia"},500);
+
+        const campaignId = url.searchParams.get("campaignId");
+        if (!campaignId) return json({status:"gagal",pesan:"ID kampanye wajib diisi"},400);
+
+        const bukti = await env.DB.prepare(`
+          SELECT mime_type, file_size, image_data, status, uploaded_at,
+                 reviewed_at, rejection_reason
+          FROM campaign_payment_proofs
+          WHERE campaign_id=?
+        `).bind(campaignId).first();
+
+        if (!bukti) return json({status:"gagal",pesan:"Bukti pembayaran belum diunggah"},404);
+
+        const bytes = Array.isArray(bukti.image_data)
+          ? new Uint8Array(bukti.image_data)
+          : bukti.image_data instanceof ArrayBuffer
+            ? new Uint8Array(bukti.image_data)
+            : null;
+
+        if (!bytes || bytes.length === 0 || bytes.length > 1300000) {
+          return json({status:"gagal",pesan:"Data bukti pembayaran tidak valid"},500);
+        }
+
+        return new Response(bytes, {
+          status:200,
+          headers:{
+            "Content-Type":bukti.mime_type,
+            "Content-Disposition":"inline",
+            "Cache-Control":"no-store",
+            "X-Content-Type-Options":"nosniff",
+            "Access-Control-Allow-Origin":IZIN_ASAL,
+            "Access-Control-Allow-Methods":"GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers":"Content-Type, Authorization",
+            "Vary":"Origin"
+          }
+        });
+      } catch (error) {
+        console.error("Gagal memuat bukti pembayaran Admin:",error);
+        return json({status:"gagal",pesan:"Bukti pembayaran gagal dimuat"},500);
+      }
+    }
+
+    if (url.pathname === "/admin/campaign-payment-review" && request.method === "POST") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database pembayaran belum tersedia"},500);
+
+        const body = await request.json();
+        const campaignId = String(body.campaignId || "").trim();
+        const keputusan = body.keputusan;
+        const alasan = String(body.alasan || "").trim().slice(0,500);
+
+        if (!campaignId || !["diterima","ditolak"].includes(keputusan)) {
+          return json({status:"gagal",pesan:"Data keputusan tidak valid"},400);
+        }
+
+        if (keputusan === "ditolak" && !alasan) {
+          return json({status:"gagal",pesan:"Alasan penolakan wajib diisi"},400);
+        }
+
+        const hasil = await env.DB.prepare(`
+          UPDATE campaign_payment_proofs
+          SET status=?, reviewed_at=?, reviewed_by=?, rejection_reason=?
+          WHERE campaign_id=? AND status='menunggu'
+        `).bind(
+          keputusan,
+          new Date().toISOString(),
+          auth.uid,
+          keputusan === "ditolak" ? alasan : null,
+          campaignId
+        ).run();
+
+        if (!hasil.meta?.changes) {
+          return json({status:"gagal",pesan:"Bukti tidak ditemukan atau sudah diperiksa"},409);
+        }
+
+        return json({
+          status:"berhasil",
+          pesan:keputusan === "diterima"
+            ? "Bukti pembayaran diterima. Admin dapat melanjutkan konfirmasi pembayaran."
+            : "Bukti pembayaran ditolak. Pengiklan dapat mengunggah ulang."
+        });
+      } catch (error) {
+        console.error("Gagal memeriksa bukti pembayaran:",error);
+        return json({status:"gagal",pesan:"Pemeriksaan bukti pembayaran gagal"},500);
+      }
+    }
+
     if (url.pathname === "/campaign/payment-confirm" && request.method === "POST") {
       try {
         const auth = await verifikasiAdmin(request, env);
@@ -1264,6 +1740,24 @@ export default {
 
         if (fields.paymentStatus?.stringValue === "dibayar") {
           return json({ status: "gagal", pesan: "Pembayaran kampanye sudah dicatat" }, 409);
+        }
+
+        const buktiPembayaran = await env.DB.prepare(
+          "SELECT advertiser_uid, status FROM campaign_payment_proofs WHERE campaign_id=?"
+        ).bind(campaignId).first();
+
+        if (!buktiPembayaran || buktiPembayaran.status !== "diterima") {
+          return json({
+            status:"gagal",
+            pesan:"Pembayaran belum dapat dikonfirmasi. Bukti transfer harus diperiksa dan diterima Admin terlebih dahulu."
+          },409);
+        }
+
+        if (buktiPembayaran.advertiser_uid !== fields.pengiklanUid?.stringValue) {
+          return json({
+            status:"gagal",
+            pesan:"Pemilik bukti pembayaran tidak cocok dengan pemilik kampanye."
+          },409);
         }
 
         const anggaran = fields.anggaran?.integerValue;

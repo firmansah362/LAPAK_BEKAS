@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keuangan - ViraLink Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f4fb;font-family:Arial;color:#202443}
+header{background:linear-gradient(120deg,#242044,#6554e8);color:white;padding:22px 18px}
+header h2{margin:0 0 7px}
+header p{margin:0;color:#ddd8ff;font-size:13px}
+main{max-width:950px;margin:auto;padding:16px}
+.card{background:white;padding:18px;border-radius:15px;box-shadow:0 4px 16px #00000008;margin-bottom:14px}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.label{font-size:12px;color:#858ba2}
+.number{font-size:21px;font-weight:bold;margin-top:9px;overflow-wrap:anywhere}
+h3{font-size:17px;margin-top:0}
+button{border:0;border-radius:9px;padding:12px 15px;background:#6554e8;color:white;font-weight:bold;cursor:pointer}
+button.secondary{background:#eceaff;color:#5142c5}
+input,select{width:100%;padding:12px;border:1px solid #d9dbea;border-radius:9px;margin:7px 0 14px;font-size:14px;background:white}
+label{font-size:13px;font-weight:bold}
+small,.info{font-size:12px;color:#737991;line-height:1.6}
+.check{display:flex;gap:9px;align-items:flex-start;margin:12px 0}
+.check input{width:auto;margin:2px 0}
+.transaksi{border-top:1px solid #eee;padding:13px 0}
+.transaksi:first-child{border-top:0}
+.masuk{color:#16834a}.keluar{color:#c0392b}
+.bar{display:flex;gap:8px;flex-wrap:wrap}
+#pesan{font-size:13px;line-height:1.6;color:#6554e8}
+a{color:#6554e8;text-decoration:none}
+@media(min-width:650px){.cards{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<header>
+<h2>Keuangan ViraLink</h2>
+<p>Pencatatan pemasukan, pengeluaran, dan dana titipan</p>
+</header>
+
+<main>
+<div class="card">
+<div class="label">Administrator</div>
+<strong id="email">Memeriksa akun...</strong>
+<div class="bar" style="margin-top:14px">
+<button class="secondary" onclick="location.href='dashboard.html'">← Dashboard</button>
+<button class="secondary" id="muat">Muat ulang</button>
+</div>
+</div>
+
+<h3>Ringkasan keuangan</h3>
+<div class="cards">
+<div class="card"><div class="label">Total Kas Masuk</div><div class="number" id="totalMasuk">Rp0</div></div>
+<div class="card"><div class="label">Total Kas Keluar</div><div class="number" id="totalKeluar">Rp0</div></div>
+<div class="card"><div class="label">Saldo Kas</div><div class="number" id="saldoKas">Rp0</div></div>
+<div class="card"><div class="label">Pendapatan Biaya Layanan</div><div class="number" id="pendapatan">Rp0</div></div>
+<div class="card"><div class="label">Dana Titipan Kampanye</div><div class="number" id="titipan">Rp0</div></div>
+<div class="card"><div class="label">Saldo Kas Bebas</div><div class="number" id="kasBebas">Rp0</div></div>
+<div class="card"><div class="label">Pembayaran Promotor</div><div class="number" id="pembayaran">Rp0</div></div>
+<div class="card"><div class="label">Biaya Operasional</div><div class="number" id="operasional">Rp0</div></div>
+<div class="card"><div class="label">Pendapatan Bersih</div><div class="number" id="bersih">Rp0</div></div>
+</div>
+
+<div class="card">
+<h3>Tambah transaksi</h3>
+<p class="info">Catat hanya uang yang benar-benar sudah diterima atau dibayarkan. Tagihan simulasi bukan bukti pembayaran.</p>
+
+<form id="formTransaksi">
+<label for="arah">Jenis transaksi</label>
+<select id="arah" required>
+<option value="masuk">Pemasukan</option>
+<option value="keluar">Pengeluaran</option>
+</select>
+
+<label for="kategori">Kategori</label>
+<select id="kategori" required></select>
+
+<label for="jumlah">Jumlah (Rupiah)</label>
+<input id="jumlah" type="number" min="1" step="1" placeholder="Contoh: 5000" required>
+
+<label for="keterangan">Keterangan transaksi</label>
+<input id="keterangan" type="text" maxlength="200" placeholder="Contoh: Biaya layanan kampanye" required>
+
+<label for="referensi">Referensi bukti transaksi</label>
+<input id="referensi" type="text" maxlength="200" placeholder="Nomor transfer / kode bukti / referensi" required>
+
+<label class="check">
+<input id="konfirmasi" type="checkbox" required>
+<span>Saya memastikan transaksi ini benar-benar sudah diterima atau dibayarkan dan referensinya sesuai bukti.</span>
+</label>
+
+<button type="submit" id="simpan">Simpan transaksi</button>
+</form>
+<p id="pesan"></p>
+</div>
+
+<div class="card">
+<h3>Riwayat transaksi</h3>
+<div id="riwayat" class="info">Memuat transaksi...</div>
+</div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const API="https://viralink-api.firmansahisa787.workers.dev";
+const $=id=>document.getElementById(id);
+const rupiah=n=>"Rp"+Number(n||0).toLocaleString("id-ID");
+let pengguna=null;
+let token=null;
+
+function kategori(){
+ const pilihan=$("arah").value==="masuk"
+ ?[
+  ["biaya_layanan","Biaya layanan"],
+  ["dana_kampanye","Dana kampanye"]
+ ]
+ :[
+  ["pembayaran_promotor","Pembayaran promotor"],
+  ["operasional","Biaya operasional"]
+ ];
+ $("kategori").replaceChildren();
+ pilihan.forEach(([nilai,nama])=>{
+  const opsi=document.createElement("option");
+  opsi.value=nilai;
+  opsi.textContent=nama;
+  $("kategori").appendChild(opsi);
+ });
+}
+
+async function panggil(path,opsi={}){
+ const hasil=await fetch(API+path,{
+  ...opsi,
+  headers:{
+   "Authorization":"Bearer "+token,
+   "Content-Type":"application/json",
+   ...(opsi.headers||{})
+  }
+ });
+ const data=await hasil.json();
+ if(!hasil.ok||data.status!=="berhasil"){
+  throw new Error(data.pesan||"Permintaan ke server gagal");
+ }
+ return data;
+}
+
+async function muatData(){
+ $("pesan").textContent="Memuat data keuangan...";
+ $("riwayat").textContent="Memuat transaksi...";
+ try{
+  const [ringkasan,daftar]=await Promise.all([
+   panggil("/finance/summary"),
+   panggil("/finance/transactions")
+  ]);
+  const k=ringkasan.keuangan;
+
+  $("totalMasuk").textContent=rupiah(k.total_masuk);
+  $("totalKeluar").textContent=rupiah(k.total_keluar);
+  $("saldoKas").textContent=rupiah(k.saldo_kas);
+  $("pendapatan").textContent=rupiah(k.pendapatan_layanan);
+  $("titipan").textContent=rupiah(k.saldo_dana_titipan);
+  $("kasBebas").textContent=rupiah(k.saldo_kas_bebas);
+  $("pembayaran").textContent=rupiah(k.pembayaran_promotor);
+  $("operasional").textContent=rupiah(k.biaya_operasional);
+  $("bersih").textContent=rupiah(k.pendapatan_bersih);
+
+  $("riwayat").replaceChildren();
+  if(!daftar.transaksi.length){
+   $("riwayat").textContent="Belum ada transaksi.";
+  }else{
+   daftar.transaksi.forEach(t=>{
+    const item=document.createElement("div");
+    item.className="transaksi";
+    const judul=document.createElement("strong");
+    judul.textContent=t.category.replaceAll("_"," ");
+    const nilai=document.createElement("div");
+    nilai.className=t.direction==="masuk"?"masuk":"keluar";
+    nilai.textContent=(t.direction==="masuk"?"+":"−")+rupiah(t.amount);
+    const ket=document.createElement("div");
+    ket.textContent=t.description||"-";
+    const ref=document.createElement("small");
+    ref.textContent="Referensi: "+(t.reference_id||"-")+" | "+(t.created_at||"");
+    item.append(judul,nilai,ket,ref);
+    $("riwayat").appendChild(item);
+   });
+  }
+  $("pesan").textContent="Data keuangan berhasil diperbarui.";
+ }catch(error){
+  $("pesan").textContent="Gagal memuat keuangan: "+error.message;
+ }
+}
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.href="index.html";
+  return;
+ }
+ pengguna=user;
+ try{
+  const admin=await getDoc(doc(db,"admins",user.uid));
+  if(!admin.exists()||admin.data().aktif!==true){
+   location.href="index.html";
+   return;
+  }
+  $("email").textContent=user.email||"Admin";
+  token=await user.getIdToken();
+  await panggil("/auth/check",{method:"POST",body:"{}"});
+  await muatData();
+ }catch(error){
+  $("pesan").textContent="Verifikasi Admin gagal: "+error.message;
+ }
+});
+
+$("arah").addEventListener("change",kategori);
+$("muat").addEventListener("click",async()=>{
+ if(!pengguna)return;
+ try{
+  token=await pengguna.getIdToken(true);
+  await muatData();
+ }catch(error){
+  $("pesan").textContent=error.message;
+ }
+});
+
+$("formTransaksi").addEventListener("submit",async event=>{
+ event.preventDefault();
+ if(!pengguna||!token)return;
+ const jumlah=Number($("jumlah").value);
+ if(!Number.isSafeInteger(jumlah)||jumlah<=0){
+  $("pesan").textContent="Jumlah harus berupa angka Rupiah bulat dan lebih dari nol.";
+  return;
+ }
+ $("simpan").disabled=true;
+ $("simpan").textContent="Menyimpan...";
+ $("pesan").textContent="Mengirim transaksi...";
+ try{
+  token=await pengguna.getIdToken(true);
+  await panggil("/finance/transactions",{
+   method:"POST",
+   body:JSON.stringify({
+    arah:$("arah").value,
+    kategori:$("kategori").value,
+    jumlah,
+    keterangan:$("keterangan").value.trim(),
+    referensi:$("referensi").value.trim()
+   })
+  });
+  $("formTransaksi").reset();
+  kategori();
+  $("pesan").textContent="Transaksi berhasil dicatat.";
+  await muatData();
+ }catch(error){
+  $("pesan").textContent="Gagal menyimpan transaksi: "+error.message;
+ }finally{
+  $("simpan").disabled=false;
+  $("simpan").textContent="Simpan transaksi";
+ }
+});
+
+kategori();
+</script>
+</body>
+</html>

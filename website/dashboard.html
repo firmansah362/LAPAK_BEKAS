@@ -34,12 +34,17 @@ footer{text-align:center;color:#75809a;padding:20px;font-size:12px}
 <div class="saldo">
 <div class="card">
 <div class="label">Saldo tersedia</div>
-<div class="nilai">Rp0</div>
+<div class="nilai" id="saldoTersedia">Memuat...</div>
 </div>
 <div class="card">
 <div class="label">Saldo tertunda</div>
-<div class="nilai">Rp0</div>
+<div class="nilai" id="saldoTertunda">Memuat...</div>
 </div>
+</div>
+
+<div class="card">
+<div class="label">Total sudah dibayar</div>
+<div class="nilai" id="totalDibayar">Memuat...</div>
 </div>
 
 <div class="card">
@@ -91,7 +96,25 @@ location.href="akun.html";
 return;
 }
 document.getElementById("nama").textContent=data.nama;
+
 document.getElementById("email").textContent=user.email;
+
+const token = await user.getIdToken();
+const response = await fetch("https://viralink-api.firmansahisa787.workers.dev/tasks/balance", {
+  headers: {"Authorization":"Bearer " + token}
+});
+const hasilSaldo = await response.json();
+
+if (!response.ok || hasilSaldo.status !== "berhasil") {
+  throw new Error(hasilSaldo.pesan || "Saldo gagal dimuat");
+}
+
+const saldo = hasilSaldo.saldo || {};
+const rupiah = (angka) => "Rp" + Number(angka || 0).toLocaleString("id-ID");
+
+document.getElementById("saldoTersedia").textContent = rupiah(saldo.saldo_tersedia);
+document.getElementById("saldoTertunda").textContent = rupiah(saldo.saldo_tertunda);
+document.getElementById("totalDibayar").textContent = rupiah(saldo.total_dibayar);
 }catch(error){
 alert("Gagal memuat profil: "+error.message);
 }

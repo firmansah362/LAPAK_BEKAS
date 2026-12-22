@@ -150,6 +150,76 @@ export default {
     }
 
 
+    if (url.pathname === "/withdrawals/fee" && request.method === "GET") {
+      try {
+        const auth = await verifikasiPromotor(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database penarikan belum tersedia"},500);
+
+        const pengaturan = await env.DB.prepare(
+          "SELECT transfer_fee FROM withdrawal_settings WHERE id=1"
+        ).first();
+
+        if (!pengaturan) {
+          return json({status:"gagal",pesan:"Pengaturan biaya transfer belum tersedia"},500);
+        }
+
+        return json({status:"berhasil",transfer_fee:pengaturan.transfer_fee});
+      } catch (error) {
+        console.error("Gagal memuat biaya transfer:",error);
+        return json({status:"gagal",pesan:"Biaya transfer gagal dimuat"},500);
+      }
+    }
+
+    if (url.pathname === "/admin/withdrawal-settings" && request.method === "GET") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database penarikan belum tersedia"},500);
+
+        const pengaturan = await env.DB.prepare(
+          "SELECT transfer_fee FROM withdrawal_settings WHERE id=1"
+        ).first();
+
+        if (!pengaturan) {
+          return json({status:"gagal",pesan:"Pengaturan biaya transfer belum tersedia"},500);
+        }
+
+        return json({status:"berhasil",transfer_fee:pengaturan.transfer_fee});
+      } catch (error) {
+        console.error("Gagal membaca pengaturan biaya:",error);
+        return json({status:"gagal",pesan:"Pengaturan biaya gagal dimuat"},500);
+      }
+    }
+
+    if (url.pathname === "/admin/withdrawal-settings" && request.method === "POST") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database penarikan belum tersedia"},500);
+
+        const body = await request.json();
+        const biaya = body.transfer_fee;
+
+        if (biaya !== 0 && biaya !== 2500) {
+          return json({status:"gagal",pesan:"Biaya transfer hanya boleh Rp0 atau Rp2.500"},400);
+        }
+
+        const hasil = await env.DB.prepare(
+          "UPDATE withdrawal_settings SET transfer_fee=? WHERE id=1"
+        ).bind(biaya).run();
+
+        if (!hasil.meta || hasil.meta.changes !== 1) {
+          return json({status:"gagal",pesan:"Pengaturan biaya tidak berhasil disimpan"},500);
+        }
+
+        return json({status:"berhasil",transfer_fee:biaya,pesan:"Pengaturan biaya transfer berhasil disimpan"});
+      } catch (error) {
+        console.error("Gagal menyimpan pengaturan biaya:",error);
+        return json({status:"gagal",pesan:"Pengaturan biaya gagal disimpan"},500);
+      }
+    }
+
     if (url.pathname === "/tasks/available" && request.method === "GET") {
       try {
         const auth = await verifikasiPromotor(request, env);
@@ -319,7 +389,9 @@ export default {
         if (!env.DB) return json({status:"gagal",pesan:"Database penarikan belum tersedia"},500);
 
         const hasil = await env.DB.prepare(`
-          SELECT id, amount, status, requested_at,
+          SELECT id, amount, transfer_fee,
+                 amount - transfer_fee AS net_amount,
+                 status, requested_at,
                  reviewed_at, paid_at, rejection_reason
           FROM withdrawal_requests
           WHERE promotor_uid=?
@@ -381,9 +453,24 @@ export default {
         const accountNumber = typeof body.accountNumber === "string" ? body.accountNumber.replace(/[\s-]/g,"") : "";
         const accountName = typeof body.accountName === "string" ? body.accountName.trim() : "";
 
-        if (!Number.isSafeInteger(amount) || amount < 10000 || amount % 500 !== 0) {
-          return json({status:"gagal",pesan:"Minimal penarikan Rp10.000 dan harus kelipatan Rp500"},400);
+        if (!Number.isSafeInteger(amount) || amount < 500 || amount % 500 !== 0) {
+          return json({status:"gagal",pesan:"Nominal penarikan harus minimal Rp500 dan kelipatan Rp500"},400);
         }
+        const pengaturanBiaya = await env.DB.prepare(
+          "SELECT transfer_fee FROM withdrawal_settings WHERE id=1"
+        ).first();
+
+        if (!pengaturanBiaya || ![0, 2500].includes(pengaturanBiaya.transfer_fee)) {
+          return json({status:"gagal",pesan:"Pengaturan biaya transfer belum valid"},500);
+        }
+
+        const transferFee = pengaturanBiaya.transfer_fee;
+        const netAmount = amount - transferFee;
+
+        if (netAmount <= 0) {
+          return json({status:"gagal",pesan:"Nominal penarikan harus lebih besar dari biaya transfer"},400);
+        }
+
         if (bankName.length < 2 || bankName.length > 60 ||
             !/^[0-9]{4,34}$/.test(accountNumber) ||
             accountName.length < 2 || accountName.length > 100) {
@@ -423,9 +510,9 @@ export default {
         const hasil = await env.DB.batch([
           env.DB.prepare(`
             INSERT INTO withdrawal_requests
-              (id, promotor_uid, amount, bank_name, account_number, account_name, status, requested_at)
-            VALUES (?, ?, ?, ?, ?, ?, 'menunggu', ?)
-          `).bind(id, auth.uid, amount, bankName, accountNumber, accountName, waktu),
+              (id, promotor_uid, amount, transfer_fee, bank_name, account_number, account_name, status, requested_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'menunggu', ?)
+          `).bind(id, auth.uid, amount, transferFee, bankName, accountNumber, accountName, waktu),
 
           env.DB.prepare(`
             INSERT INTO withdrawal_items (request_id, task_id)
@@ -451,6 +538,8 @@ export default {
           status:"berhasil",
           requestId:id,
           amount,
+          transfer_fee:transferFee,
+          net_amount:netAmount,
           statusPenarikan:"menunggu",
           pesan:"Permintaan tarik tunai berhasil dikirim dan menunggu pemeriksaan admin"
         });
@@ -651,7 +740,8 @@ export default {
 
         const hasil = await env.DB.prepare(`
           SELECT
-            wr.id, wr.promotor_uid, wr.amount,
+            wr.id, wr.promotor_uid, wr.amount, wr.transfer_fee,
+            wr.amount - wr.transfer_fee AS net_amount,
             wr.bank_name, wr.account_number, wr.account_name,
             wr.status, wr.requested_at, wr.reviewed_at,
             wr.paid_at, wr.rejection_reason,
@@ -794,8 +884,11 @@ export default {
               id || ':pembayaran_promotor',
               'keluar',
               'pembayaran_promotor',
-              amount,
-              'Penarikan saldo promotor ' || id,
+              amount - transfer_fee,
+              'Penarikan promotor ' || id ||
+              ' (kotor Rp' || amount ||
+              ', biaya transfer Rp' || transfer_fee ||
+              ', bersih Rp' || (amount - transfer_fee) || ')',
               id,
               ?
             FROM withdrawal_requests

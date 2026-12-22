@@ -60,10 +60,11 @@ footer{text-align:center;color:#75809a;padding:20px;font-size:12px}
 
 <div class="card">
 <h3>Tarik Tunai</h3>
-<p>Minimal penarikan Rp10.000. Nominal harus kelipatan Rp500.</p>
+<p>Tidak ada minimal penarikan dari ViraLink. Nominal mengikuti saldo tersedia dan kelipatan Rp500. Biaya transfer dipotong dari nominal penarikan.</p>
 <form id="formPenarikan">
   <p><label>Nominal penarikan (Rp)<br>
-  <input id="nominalTarik" type="number" min="10000" step="500" required style="width:100%;padding:12px;margin-top:6px;border:1px solid #ccd2e5;border-radius:9px"></label></p>
+  <input id="nominalTarik" type="number" min="500" step="500" required style="width:100%;padding:12px;margin-top:6px;border:1px solid #ccd2e5;border-radius:9px"></label></p>
+  <p id="infoBiayaTarik">Memuat informasi biaya transfer...</p>
   <p><label>Nama bank<br>
   <input id="bankTarik" type="text" minlength="2" maxlength="60" required placeholder="Contoh: BRI" style="width:100%;padding:12px;margin-top:6px;border:1px solid #ccd2e5;border-radius:9px"></label></p>
   <p><label>Nomor rekening<br>
@@ -127,6 +128,28 @@ if (!response.ok || hasilSaldo.status !== "berhasil") {
 
 const saldo = hasilSaldo.saldo || {};
 const rupiah = (angka) => "Rp" + Number(angka || 0).toLocaleString("id-ID");
+let biayaTransfer = 0;
+
+async function muatBiayaTransfer(){
+  const tokenBiaya = await user.getIdToken();
+  const responseBiaya = await fetch("https://viralink-api.firmansahisa787.workers.dev/withdrawals/fee", {
+    headers: {"Authorization":"Bearer " + tokenBiaya}
+  });
+  const dataBiaya = await responseBiaya.json();
+  if (!responseBiaya.ok || dataBiaya.status !== "berhasil") {
+    throw new Error(dataBiaya.pesan || "Biaya transfer gagal dimuat");
+  }
+  biayaTransfer = Number(dataBiaya.transfer_fee);
+  tampilkanRincianPenarikan();
+}
+
+function tampilkanRincianPenarikan(){
+  const nominal = Number(document.getElementById("nominalTarik").value || 0);
+  const bersih = nominal - biayaTransfer;
+  document.getElementById("infoBiayaTarik").textContent =
+    "Biaya transfer: " + rupiah(biayaTransfer) +
+    " | Diterima: " + rupiah(Math.max(0, bersih));
+}
 
 document.getElementById("saldoTersedia").textContent = rupiah(saldo.saldo_tersedia);
 document.getElementById("saldoTertunda").textContent = rupiah(saldo.saldo_tertunda);
@@ -136,6 +159,8 @@ document.getElementById("totalDibayar").textContent = rupiah(saldo.total_dibayar
 const pesanTarik = document.getElementById("pesanPenarikan");
 const formTarik = document.getElementById("formPenarikan");
 const tombolTarik = document.getElementById("tombolTarik");
+document.getElementById("nominalTarik").addEventListener("input",tampilkanRincianPenarikan);
+await muatBiayaTransfer();
 
 async function muatRiwayatPenarikan() {
   const wadah = document.getElementById("riwayatPenarikan");
@@ -167,12 +192,20 @@ async function muatRiwayatPenarikan() {
       const kotak = document.createElement("div");
       kotak.style.cssText = "border-top:1px solid #edf0f7;padding:12px 0";
       const nominal = document.createElement("strong");
-      nominal.textContent = rupiah(item.amount);
+      nominal.textContent = "Nominal kotor: " + rupiah(item.amount);
+
+      const biaya = Number(item.transfer_fee || 0);
+      const bersih = Number(item.net_amount ?? (item.amount - biaya));
+
+      const rincian = document.createElement("p");
+      rincian.textContent = "Biaya transfer: " + rupiah(biaya) +
+        " | Diterima: " + rupiah(bersih);
+
       const status = document.createElement("p");
       status.textContent = "Status: " + (labelStatus[item.status] || item.status);
       const tanggal = document.createElement("small");
       tanggal.textContent = "Diajukan: " + new Date(item.requested_at).toLocaleString("id-ID");
-      kotak.append(nominal, status, tanggal);
+      kotak.append(nominal, rincian, status, tanggal);
 
       if (item.rejection_reason) {
         const alasan = document.createElement("p");
@@ -195,8 +228,8 @@ formTarik.addEventListener("submit", async(event) => {
   const accountNumber = document.getElementById("rekeningTarik").value.trim();
   const accountName = document.getElementById("pemilikTarik").value.trim();
 
-  if (!Number.isSafeInteger(amount) || amount < 10000 || amount % 500 !== 0) {
-    pesanTarik.textContent = "Nominal minimal Rp10.000 dan harus kelipatan Rp500.";
+  if (!Number.isSafeInteger(amount) || amount < 500 || amount % 500 !== 0) {
+    pesanTarik.textContent = "Nominal harus positif dan kelipatan Rp500.";
     return;
   }
   if (amount > Number(saldo.saldo_tersedia || 0)) {
@@ -223,7 +256,13 @@ formTarik.addEventListener("submit", async(event) => {
       throw new Error(hasilTarik.pesan || "Permintaan penarikan gagal");
     }
 
-    alert("Permintaan penarikan berhasil dikirim. Tunggu pemeriksaan admin.");
+    alert(
+      "Permintaan penarikan berhasil dikirim.\n\n" +
+      "Nominal kotor: " + rupiah(hasilTarik.amount) + "\n" +
+      "Biaya transfer: " + rupiah(hasilTarik.transfer_fee) + "\n" +
+      "Diterima: " + rupiah(hasilTarik.net_amount) + "\n\n" +
+      "Tunggu pemeriksaan admin."
+    );
     location.reload();
   } catch (error) {
     pesanTarik.textContent = error.message;

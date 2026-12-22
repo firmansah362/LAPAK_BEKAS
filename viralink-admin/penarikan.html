@@ -27,6 +27,18 @@ button{padding:11px 15px;border:0;border-radius:8px;cursor:pointer;background:#6
 <main>
 <button class="secondary" onclick="location.href='dashboard.html'">← Dashboard</button>
 <button id="muat">Muat Ulang</button>
+
+<section class="card">
+ <h3>Pengaturan Biaya Transfer</h3>
+ <p class="info">Pilih sesuai biaya transfer aktual DANA ke bank atau kuota gratis yang tersedia.</p>
+ <select id="biayaTransfer" style="padding:11px;border:1px solid #ccc;border-radius:8px;width:100%;max-width:300px">
+  <option value="0">Rp0 — Gratis</option>
+  <option value="2500">Rp2.500</option>
+ </select>
+ <p><button id="simpanBiaya">Simpan Biaya Transfer</button></p>
+ <p id="pesanBiaya"></p>
+</section>
+
 <p id="pesan">Memuat penarikan...</p>
 <div id="daftar"></div>
 </main>
@@ -67,6 +79,28 @@ function teks(tag,isi){
  return el;
 }
 
+async function muatPengaturanBiaya(){
+ const data=await panggil("/admin/withdrawal-settings");
+ $("biayaTransfer").value=String(data.transfer_fee);
+ $("pesanBiaya").textContent="Biaya transfer saat ini: "+rupiah(data.transfer_fee);
+}
+
+async function simpanPengaturanBiaya(){
+ try{
+  token=await pengguna.getIdToken(true);
+  const biaya=Number($("biayaTransfer").value);
+  await panggil("/admin/withdrawal-settings",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({transfer_fee:biaya})
+  });
+  $("pesanBiaya").textContent="Biaya transfer berhasil disimpan: "+rupiah(biaya);
+  await muatPenarikan();
+ }catch(error){
+  $("pesanBiaya").textContent="Gagal menyimpan: "+error.message;
+ }
+}
+
 async function prosesPenolakan(id){
  const alasan=prompt("Masukkan alasan penolakan (minimal 5 karakter):");
  if(alasan===null)return;
@@ -90,11 +124,13 @@ async function prosesPenolakan(id){
  }
 }
 
-async function prosesPembayaran(id,nominal){
+async function prosesPembayaran(id,nominal,biaya,bersih){
  const yakin=confirm(
   "KONFIRMASI TRANSFER PENARIKAN\n\n"+
-  "Nominal: "+rupiah(nominal)+
-  "\n\nPastikan uang sudah benar-benar ditransfer ke rekening promotor sebelum melanjutkan.\n\nLanjutkan pencatatan pembayaran?"
+  "Nominal kotor: "+rupiah(nominal)+
+  "\nBiaya transfer: "+rupiah(biaya)+
+  "\nTransfer ke promotor: "+rupiah(bersih)+
+  "\n\nTransfer uang bersih tersebut terlebih dahulu. Konfirmasi hanya setelah transfer benar-benar berhasil.\n\nLanjutkan pencatatan pembayaran?"
  );
  if(!yakin)return;
 
@@ -132,7 +168,11 @@ async function muatPenarikan(){
    const kartu=document.createElement("section");
    kartu.className="card";
    kartu.appendChild(teks("h3","Penarikan "+p.id));
-   kartu.appendChild(teks("p","Nominal: "+rupiah(p.amount)));
+   const biaya=p.transfer_fee||0;
+   const bersih=p.net_amount??(p.amount-biaya);
+   kartu.appendChild(teks("p","Nominal kotor: "+rupiah(p.amount)));
+   kartu.appendChild(teks("p","Biaya transfer: "+rupiah(biaya)));
+   kartu.appendChild(teks("p","Diterima promotor: "+rupiah(bersih)));
 
    const status=teks("p","Status: "+p.status.toUpperCase());
    status.className="status";
@@ -157,7 +197,9 @@ async function muatPenarikan(){
     const bayar=document.createElement("button");
     bayar.className="bayar";
     bayar.textContent="Konfirmasi Sudah Transfer";
-    bayar.addEventListener("click",()=>prosesPembayaran(p.id,p.amount));
+    bayar.addEventListener("click",()=>prosesPembayaran(
+     p.id,p.amount,p.transfer_fee||0,p.net_amount??(p.amount-(p.transfer_fee||0))
+    ));
 
     const tolak=document.createElement("button");
     tolak.className="tolak";
@@ -199,15 +241,21 @@ onAuthStateChanged(auth,async user=>{
   $("email").textContent=user.email||"Admin";
   token=await user.getIdToken();
   await panggil("/auth/check",{method:"POST"});
+  await muatPengaturanBiaya();
   await muatPenarikan();
  }catch(error){
   $("pesan").textContent="Verifikasi Admin gagal: "+error.message;
  }
 });
 
-$("muat").addEventListener("click",()=>{
- if(pengguna)muatPenarikan();
+$("muat").addEventListener("click",async()=>{
+ if(pengguna){
+  await muatPengaturanBiaya();
+  await muatPenarikan();
+ }
 });
+
+$("simpanBiaya").addEventListener("click",simpanPengaturanBiaya);
 </script>
 </body>
 </html>

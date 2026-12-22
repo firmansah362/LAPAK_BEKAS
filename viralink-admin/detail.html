@@ -35,7 +35,7 @@ button{border:0;border-radius:10px;padding:13px 17px;background:#6554e8;color:wh
 <script type="module">
 import {auth,db} from "./firebase.js";
 import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import {doc,getDoc,updateDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const pesan=document.getElementById("pesan");
 const detail=document.getElementById("detail");
@@ -137,11 +137,30 @@ onAuthStateChanged(auth,async(user)=>{
      pesan.textContent = "Menyimpan perubahan...";
 
      try{
-      await updateDoc(doc(db,"campaigns",id),{
-       status: status
-      });
+      const token = await user.getIdToken();
 
-      pesan.textContent = "Kampanye berhasil diperbarui.";
+      const response = await fetch(
+       "https://viralink-api.firmansahisa787.workers.dev/campaign/decision",
+       {
+        method: "POST",
+        headers: {
+         "Content-Type": "application/json",
+         "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({
+         campaignId: id,
+         keputusan: status
+        })
+       }
+      );
+
+      const hasilAPI = await response.json();
+
+      if (!response.ok || hasilAPI.status !== "berhasil") {
+       throw new Error(hasilAPI.pesan || "Keputusan gagal disimpan.");
+      }
+
+      pesan.textContent = hasilAPI.pesan;
       location.reload();
      }catch(error){
       pesan.textContent = "Gagal mengubah status: "+error.message;

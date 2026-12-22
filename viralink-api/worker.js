@@ -171,6 +171,86 @@ export default {
       }
     }
 
+    if (url.pathname === "/campaign/decision" && request.method === "POST") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+
+        const body = await request.json();
+        const campaignId = body.campaignId;
+        const keputusan = body.keputusan;
+
+        if (
+          typeof campaignId !== "string" ||
+          !campaignId.trim() ||
+          !["disetujui", "ditolak"].includes(keputusan)
+        ) {
+          return json({
+            status: "gagal",
+            pesan: "ID kampanye atau keputusan tidak valid"
+          }, 400);
+        }
+
+        const dokumenUrl =
+          `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/campaigns/${encodeURIComponent(campaignId)}`;
+
+        const cek = await fetch(dokumenUrl, {
+          headers: { Authorization: `Bearer ${auth.token}` }
+        });
+
+        if (!cek.ok) {
+          return json({
+            status: "gagal",
+            pesan: "Kampanye tidak ditemukan atau tidak dapat diperiksa"
+          }, 404);
+        }
+
+        const kampanye = await cek.json();
+
+        if (kampanye.fields?.status?.stringValue !== "menunggu_pemeriksaan") {
+          return json({
+            status: "ditolak",
+            pesan: "Kampanye sudah diproses atau statusnya tidak sesuai"
+          }, 409);
+        }
+
+        const simpan = await fetch(
+          `${dokumenUrl}?updateMask.fieldPaths=status`,
+          {
+            method: "PATCH",
+            headers: {
+              Authorization: `Bearer ${auth.token}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              fields: {
+                status: { stringValue: keputusan }
+              }
+            })
+          }
+        );
+
+        if (!simpan.ok) {
+          return json({
+            status: "gagal",
+            pesan: "Firestore menolak perubahan status kampanye"
+          }, 403);
+        }
+
+        return json({
+          status: "berhasil",
+          pesan: "Keputusan kampanye berhasil disimpan",
+          campaignId,
+          keputusan
+        });
+      } catch {
+        return json({
+          status: "gagal",
+          pesan: "Proses keputusan kampanye gagal"
+        }, 500);
+      }
+    }
+
     if (url.pathname.startsWith("/finance/")) {
       try {
         const auth = await verifikasiAdmin(request, env);

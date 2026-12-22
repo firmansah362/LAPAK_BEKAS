@@ -251,6 +251,110 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/campaign/payment-confirm" && request.method === "POST") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+
+        if (!env.DB) {
+          return json({ status: "gagal", pesan: "Database D1 belum terhubung" }, 500);
+        }
+
+        const body = await request.json();
+        const campaignId = body.campaignId;
+
+        if (typeof campaignId !== "string" || !campaignId.trim()) {
+          return json({ status: "gagal", pesan: "ID kampanye tidak valid" }, 400);
+        }
+
+        const dokumenUrl =
+          `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/campaigns/${encodeURIComponent(campaignId)}`;
+
+        const cek = await fetch(dokumenUrl, {
+          headers: { Authorization: `Bearer ${auth.token}` }
+        });
+
+        if (!cek.ok) {
+          return json({ status: "gagal", pesan: "Kampanye tidak ditemukan" }, 404);
+        }
+
+        const kampanye = await cek.json();
+        const fields = kampanye.fields || {};
+
+        if (fields.status?.stringValue !== "disetujui") {
+          return json({ status: "gagal", pesan: "Kampanye harus disetujui terlebih dahulu" }, 409);
+        }
+
+        if (fields.paymentStatus?.stringValue === "dibayar") {
+          return json({ status: "gagal", pesan: "Pembayaran kampanye sudah dicatat" }, 409);
+        }
+
+        const anggaran = fields.anggaran?.integerValue;
+        const biayaLayanan = fields.biayaLayanan?.integerValue;
+
+        if (
+          !anggaran || !biayaLayanan ||
+          !Number.isSafeInteger(Number(anggaran)) ||
+          !Number.isSafeInteger(Number(biayaLayanan)) ||
+          Number(anggaran) < 10000 ||
+          Number(biayaLayanan) !== Number(anggaran) * 0.05
+        ) {
+          return json({ status: "gagal", pesan: "Nominal kampanye tidak valid" }, 400);
+        }
+
+        await env.DB.prepare(`
+          INSERT OR IGNORE INTO finance_transactions
+          (id, direction, category, amount, description, reference_id, actor_uid)
+          VALUES (?, 'masuk', 'dana_kampanye', ?, ?, ?, ?)
+        `).bind(
+          campaignId + ":dana_kampanye",
+          Number(anggaran),
+          "Pembayaran anggaran kampanye " + campaignId,
+          campaignId,
+          auth.uid
+        ).run();
+
+        await env.DB.prepare(`
+          INSERT OR IGNORE INTO finance_transactions
+          (id, direction, category, amount, description, reference_id, actor_uid)
+          VALUES (?, 'masuk', 'biaya_layanan', ?, ?, ?, ?)
+        `).bind(
+          campaignId + ":biaya_layanan",
+          Number(biayaLayanan),
+          "Pembayaran biaya layanan kampanye " + campaignId,
+          campaignId,
+          auth.uid
+        ).run();
+
+        const simpan = await fetch(
+          `${dokumenUrl}?updateMask.fieldPaths=paymentStatus`,
+          {
+            method: "PATCH",
+            headers: {
+              Authorization: `Bearer ${auth.token}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              fields: { paymentStatus: { stringValue: "dibayar" } }
+            })
+          }
+        );
+
+        if (!simpan.ok) {
+          return json({ status: "gagal", pesan: "Transaksi tercatat, tetapi status pembayaran gagal diperbarui. Ulangi konfirmasi dengan ID kampanye yang sama." }, 500);
+        }
+
+        return json({
+          status: "berhasil",
+          pesan: "Pembayaran kampanye berhasil dicatat ke keuangan",
+          campaignId
+        });
+      } catch {
+        return json({ status: "gagal", pesan: "Konfirmasi pembayaran gagal diproses" }, 500);
+      }
+    }
+
     if (url.pathname.startsWith("/finance/")) {
       try {
         const auth = await verifikasiAdmin(request, env);

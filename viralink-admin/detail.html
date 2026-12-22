@@ -176,6 +176,52 @@ onAuthStateChanged(auth,async(user)=>{
    detail.appendChild(area);
   }
 
+  if(data.status === "disetujui" && data.paymentStatus !== "dibayar"){
+   const areaPembayaran = document.createElement("div");
+   areaPembayaran.style.marginTop = "20px";
+
+   const tombolBayar = document.createElement("button");
+   tombolBayar.textContent = "Konfirmasi Pembayaran";
+   tombolBayar.style.background = "#16834a";
+
+   tombolBayar.addEventListener("click", async () => {
+    if(!confirm("Konfirmasi pembayaran kampanye ini? Anggaran dan biaya layanan akan dicatat ke Keuangan.")) return;
+
+    tombolBayar.disabled = true;
+    pesan.textContent = "Mencatat pembayaran...";
+
+    try {
+     const token = await user.getIdToken();
+     const response = await fetch(
+      "https://viralink-api.firmansahisa787.workers.dev/campaign/payment-confirm",
+      {
+       method: "POST",
+       headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + token
+       },
+       body: JSON.stringify({ campaignId: id })
+      }
+     );
+
+     const hasilAPI = await response.json();
+
+     if(!response.ok || hasilAPI.status !== "berhasil"){
+      throw new Error(hasilAPI.pesan || "Pembayaran gagal dicatat.");
+     }
+
+     alert(hasilAPI.pesan);
+     location.reload();
+    } catch(error) {
+     pesan.textContent = "Gagal mencatat pembayaran: " + error.message;
+     tombolBayar.disabled = false;
+    }
+   });
+
+   areaPembayaran.appendChild(tombolBayar);
+   detail.appendChild(areaPembayaran);
+  }
+
  }catch(error){
   pesan.textContent="Gagal memuat detail: "+error.message;
  }

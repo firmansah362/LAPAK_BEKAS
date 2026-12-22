@@ -312,6 +312,31 @@ export default {
       }
     }
 
+    if (url.pathname === "/tasks/balance" && request.method === "GET") {
+      try {
+        const auth = await verifikasiPromotor(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database tugas belum tersedia"},500);
+
+        const hasil = await env.DB.prepare(`
+          SELECT
+            COALESCE(SUM(CASE WHEN status = 'disetujui' THEN reward ELSE 0 END),0) AS saldo_tersedia,
+            COALESCE(SUM(CASE WHEN status IN ('diambil','dikirim') THEN reward ELSE 0 END),0) AS saldo_tertunda,
+            COALESCE(SUM(CASE WHEN status = 'dibayar' THEN reward ELSE 0 END),0) AS total_dibayar
+          FROM campaign_tasks
+          WHERE promotor_uid = ?
+        `).bind(auth.uid).first();
+
+        return json({
+          status:"berhasil",
+          saldo: hasil || {saldo_tersedia:0,saldo_tertunda:0,total_dibayar:0}
+        });
+      } catch (error) {
+        console.error("Gagal menghitung saldo promotor:",error);
+        return json({status:"gagal",pesan:"Saldo belum dapat dimuat"},500);
+      }
+    }
+
     if (url.pathname === "/tasks/claim" && request.method === "POST") {
       try {
         const auth = await verifikasiPromotor(request, env);

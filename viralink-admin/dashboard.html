@@ -10,6 +10,10 @@ body{margin:0;background:#f3f4fb;font-family:Arial;color:#202443}
 header{background:linear-gradient(120deg,#242044,#6554e8);color:white;padding:25px 20px}
 header h2{margin:0 0 7px}
 header p{margin:0;color:#ddd8ff;font-size:13px}
+.header-atas{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.online-promotor{font-size:13px;background:#ffffff20;padding:9px 12px;border-radius:20px;white-space:nowrap}
+.online-promotor .titik{display:inline-block;width:8px;height:8px;background:#42e58b;border-radius:50%;margin-right:6px}
+
 main{max-width:900px;margin:auto;padding:18px}
 .cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .card{background:white;padding:18px;border-radius:15px;box-shadow:0 4px 16px #00000008;margin-bottom:14px}
@@ -28,8 +32,16 @@ footer{text-align:center;padding:25px;color:#9298aa;font-size:12px}
 </head>
 <body>
 <header>
+<div class="header-atas">
+<div>
 <h2>ViraLink Admin</h2>
 <p>Panel kontrol dan pengelolaan platform</p>
+</div>
+<div class="online-promotor">
+<span class="titik"></span>
+Promotor Online: <strong id="jumlahPromotorOnline">Memuat...</strong>
+</div>
+</div>
 </header>
 
 <main>
@@ -86,6 +98,25 @@ import {
 
 const pesan=document.getElementById("pesan");
 let sedangMemuat=false;
+let timerPromotorOnline=null;
+
+async function muatPromotorOnline(user){
+ const angka=document.getElementById("jumlahPromotorOnline");
+ try{
+  const token=await user.getIdToken();
+  const respons=await fetch("https://viralink-api.firmansahisa787.workers.dev/admin/promoters-online",{
+   headers:{"Authorization":"Bearer "+token}
+  });
+  const data=await respons.json();
+  if(!respons.ok || data.status!=="berhasil"){
+   throw new Error(data.pesan||"Gagal memuat");
+  }
+  angka.textContent=Number(data.jumlah_online||0).toLocaleString("id-ID");
+ }catch(error){
+  console.error("Gagal memuat promotor online:",error);
+  angka.textContent="Gagal";
+ }
+}
 
 function muatKampanye(){
  const q=query(collection(db,"campaigns"),orderBy("createdAt","desc"));
@@ -140,6 +171,13 @@ onAuthStateChanged(auth,async(user)=>{
   }
 
   document.getElementById("email").textContent=user.email||"Admin";
+
+  if(timerPromotorOnline) clearInterval(timerPromotorOnline);
+  await muatPromotorOnline(user);
+  timerPromotorOnline=setInterval(()=>{
+   muatPromotorOnline(user);
+  },30000);
+
   await muatKampanye();
 
  }catch(error){

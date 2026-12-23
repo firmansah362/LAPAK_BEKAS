@@ -249,12 +249,34 @@ async function muatSemua() {
   }
 }
 
+let heartbeatTimer = null;
+
 onAuthStateChanged(auth,async user=>{
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
   if (!user) {
     location.href = "akun.html";
     return;
   }
   pengguna = user;
+
+  const kirimHeartbeat = async () => {
+    try {
+      const tokenAktivitas = await user.getIdToken();
+      await fetch("https://viralink-api.firmansahisa787.workers.dev/presence/heartbeat", {
+        method: "POST",
+        headers: {"Authorization": "Bearer " + tokenAktivitas}
+      });
+    } catch (error) {
+      console.warn("Heartbeat promotor gagal:", error);
+    }
+  };
+
+  await kirimHeartbeat();
+  heartbeatTimer = setInterval(kirimHeartbeat, 60000);
+
   await muatSemua();
 });
 </script>

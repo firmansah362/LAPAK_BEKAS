@@ -93,7 +93,13 @@ import {auth,db} from "./firebase.js";
 import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
+let heartbeatTimer = null;
+
 onAuthStateChanged(auth,async(user)=>{
+if (heartbeatTimer) {
+clearInterval(heartbeatTimer);
+heartbeatTimer = null;
+}
 if(!user){
 location.href="akun.html";
 return;
@@ -113,6 +119,21 @@ location.href="akun.html";
 return;
 }
 document.getElementById("nama").textContent=data.nama;
+
+const kirimHeartbeat = async () => {
+try {
+const tokenAktivitas = await user.getIdToken();
+await fetch("https://viralink-api.firmansahisa787.workers.dev/presence/heartbeat", {
+method: "POST",
+headers: {"Authorization": "Bearer " + tokenAktivitas}
+});
+} catch (error) {
+console.warn("Heartbeat promotor gagal:", error);
+}
+};
+
+await kirimHeartbeat();
+heartbeatTimer = setInterval(kirimHeartbeat, 60000);
 
 document.getElementById("email").textContent=user.email;
 

@@ -1,13 +1,13 @@
-const IZIN_ASAL = "https://firmansah362.github.io";
+const IZIN_ASAL = ["https://firmansah362.github.io", "https://lapak-bekas.pages.dev"];
 const ADMIN_UID = "R3rzW1x8eATobfL7dczfX1fKP8F2";
 const PROJECT_ID = "lapak-bekas-5e649";
 
-function json(data, status = 200) {
+function jsonResponse(data, status = 200, origin = null) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": IZIN_ASAL,
+      "Access-Control-Allow-Origin": origin && IZIN_ASAL.includes(origin) ? origin : "",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Vary": "Origin"
@@ -136,9 +136,10 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
+    const json = (data, status = 200) => jsonResponse(data, status, origin);
 
     if (
-      origin !== IZIN_ASAL &&
+      !IZIN_ASAL.includes(origin) &&
       !(url.pathname === "/health" && request.method === "GET" && !origin)
     ) {
       return json({ status: "ditolak", pesan: "Asal tidak diizinkan" }, 403);
@@ -148,7 +149,7 @@ export default {
       return new Response(null, {
         status: 204,
         headers: {
-          "Access-Control-Allow-Origin": IZIN_ASAL,
+          "Access-Control-Allow-Origin": request.headers.get("Origin") || "",
           "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
           "Access-Control-Allow-Headers": "Content-Type, Authorization",
           "Vary": "Origin"
@@ -312,7 +313,7 @@ export default {
             "Content-Disposition":"inline",
             "Cache-Control":"no-store",
             "X-Content-Type-Options":"nosniff",
-            "Access-Control-Allow-Origin":IZIN_ASAL,
+            "Access-Control-Allow-Origin": request.headers.get("Origin") || "",
             "Access-Control-Allow-Methods":"GET, POST, OPTIONS",
             "Access-Control-Allow-Headers":"Content-Type, Authorization",
             "Vary":"Origin"
@@ -384,7 +385,7 @@ export default {
             "Content-Disposition":"inline",
             "Cache-Control":"no-store",
             "X-Content-Type-Options":"nosniff",
-            "Access-Control-Allow-Origin":IZIN_ASAL,
+            "Access-Control-Allow-Origin": request.headers.get("Origin") || "",
             "Access-Control-Allow-Methods":"GET, POST, OPTIONS",
             "Access-Control-Allow-Headers":"Content-Type, Authorization",
             "Vary":"Origin"
@@ -1286,7 +1287,7 @@ export default {
             "Content-Disposition":"inline",
             "Cache-Control":"no-store",
             "X-Content-Type-Options":"nosniff",
-            "Access-Control-Allow-Origin":IZIN_ASAL,
+            "Access-Control-Allow-Origin": request.headers.get("Origin") || "",
             "Access-Control-Allow-Methods":"GET, POST, OPTIONS",
             "Access-Control-Allow-Headers":"Content-Type, Authorization",
             "Vary":"Origin"
@@ -1695,7 +1696,7 @@ export default {
             "Content-Disposition":"inline",
             "Cache-Control":"no-store",
             "X-Content-Type-Options":"nosniff",
-            "Access-Control-Allow-Origin":IZIN_ASAL,
+            "Access-Control-Allow-Origin": request.headers.get("Origin") || "",
             "Access-Control-Allow-Methods":"GET, POST, OPTIONS",
             "Access-Control-Allow-Headers":"Content-Type, Authorization",
             "Vary":"Origin"

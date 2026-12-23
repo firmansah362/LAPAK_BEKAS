@@ -1351,63 +1351,10 @@ export default {
 
 
     if (url.pathname === "/admin/tasks/pay" && request.method === "POST") {
-      try {
-        const auth = await verifikasiAdmin(request, env);
-        if (!auth.ok) return json(auth, auth.status);
-        if (!env.DB) return json({status:"gagal",pesan:"Database tugas belum tersedia"},500);
-
-        const body = await request.json();
-        const taskId = typeof body.taskId === "string" ? body.taskId.trim() : "";
-
-        if (!taskId || taskId.length > 200 || body.konfirmasi !== true) {
-          return json({status:"gagal",pesan:"ID tugas atau konfirmasi pembayaran tidak valid"},400);
-        }
-
-        const waktu = new Date().toISOString();
-        const hasil = await env.DB.batch([
-          env.DB.prepare(`
-            UPDATE campaign_tasks
-            SET status = 'dibayar', paid_at = ?, paid_by = ?
-            WHERE id = ? AND status = 'disetujui' AND paid_at IS NULL
-              AND NOT EXISTS (
-                SELECT 1 FROM withdrawal_items wi
-                JOIN withdrawal_requests wr ON wr.id = wi.request_id
-                WHERE wi.task_id = campaign_tasks.id
-                  AND wr.status IN ('menunggu','diproses')
-              )
-          `).bind(waktu, auth.uid, taskId),
-
-          env.DB.prepare(`
-            INSERT INTO finance_transactions
-              (id, direction, category, amount, description, reference_id, actor_uid)
-            SELECT
-              id || ':pembayaran_promotor',
-              'keluar',
-              'pembayaran_promotor',
-              reward,
-              'Pembayaran tugas promotor ' || id,
-              id,
-              ?
-            FROM campaign_tasks
-            WHERE id = ? AND status = 'dibayar'
-              AND paid_at = ? AND paid_by = ?
-          `).bind(auth.uid, taskId, waktu, auth.uid)
-        ]);
-
-        if (!hasil[0]?.meta || hasil[0].meta.changes !== 1 ||
-            !hasil[1]?.meta || hasil[1].meta.changes !== 1) {
-          return json({status:"gagal",pesan:"Tugas tidak ditemukan, belum disetujui, atau sudah dibayar"},409);
-        }
-
-        return json({
-          status:"berhasil",
-          taskId,
-          pesan:"Pembayaran promotor berhasil dicatat"
-        });
-      } catch (error) {
-        console.error("Gagal mencatat pembayaran promotor:",error);
-        return json({status:"gagal",pesan:"Pembayaran promotor gagal diproses"},500);
-      }
+      return json({
+        status: "gagal",
+        pesan: "Pembayaran langsung dinonaktifkan. Gunakan proses penarikan promotor."
+      }, 410);
     }
 
     if (url.pathname === "/billing/preview" && request.method === "POST") {

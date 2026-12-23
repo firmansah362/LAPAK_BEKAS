@@ -6,16 +6,33 @@
 <title>Dashboard Promotor - ViraLink</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f5f6ff;font-family:Arial;color:#17213d}
-header{background:linear-gradient(120deg,#6554e8,#3985f6);color:white;padding:22px}
-header h2{margin:0 0 8px}
-main{max-width:650px;margin:auto;padding:20px}
-.card{background:white;padding:20px;border-radius:17px;margin-bottom:15px;box-shadow:0 5px 20px #17213d0c}
+:root{color-scheme:dark}
+body{margin:0;background:#09090f;font-family:Arial,sans-serif;color:#f5f3ff}
+header{background:linear-gradient(135deg,#171025,#35136b);color:white;padding:25px 20px 30px;border-bottom:1px solid #54258a}
+header h2{margin:0 0 8px;font-size:23px}
+header p{color:#d8c5ff}
+main{max-width:650px;margin:auto;padding:20px 16px 35px}
+.card{background:#15131e;color:#f5f3ff;padding:20px;border:1px solid #30263e;border-radius:18px;margin-bottom:15px;box-shadow:0 8px 24px #0005}
+.card h3,.card h2{color:#fff;margin-top:0}
 .saldo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.nilai{font-size:25px;font-weight:bold;color:#6554e8;margin-top:10px}
-.label{font-size:13px;color:#75809a}
-button{border:0;border-radius:10px;padding:12px 18px;background:#6554e8;color:white;font-weight:bold}
-footer{text-align:center;color:#75809a;padding:20px;font-size:12px}
+.nilai{font-size:25px;font-weight:bold;color:#bd8cff;margin-top:10px;overflow-wrap:anywhere}
+.label{font-size:13px;color:#aaa1bb}
+button{border:0;border-radius:12px;padding:13px 18px;background:linear-gradient(135deg,#8b3dce,#6725ad);color:white;font-weight:bold;font-size:14px;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}
+a{color:#c69aff}
+input,select,textarea{width:100%;padding:13px 14px;margin:7px 0 14px;border:1px solid #40334f;border-radius:11px;background:#0e0c15;color:#fff;font-size:15px}
+input:focus,select:focus,textarea:focus{outline:2px solid #914de0;border-color:#914de0}
+label{color:#d7cce6}
+.card p{line-height:1.6;color:#c4bbd0}
+#pesanPenarikan{line-height:1.7;overflow-wrap:anywhere}
+#riwayatPenarikan{overflow-wrap:anywhere}
+footer{text-align:center;color:#81778f;padding:20px;font-size:12px}
+@media(max-width:420px){
+ main{padding:15px 12px 30px}
+ .card{padding:17px;border-radius:16px}
+ .nilai{font-size:22px}
+ header{padding:22px 17px}
+}
 </style>
 </head>
 <body>

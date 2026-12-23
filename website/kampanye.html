@@ -94,7 +94,58 @@ const anggaranInput=document.getElementById("anggaran");
 let pengguna=null;
 let hasilSimulasi=null;
 
+
 const rupiah=(angka)=>"Rp"+angka.toLocaleString("id-ID");
+
+async function kompresFoto(file){
+const gambar=await createImageBitmap(file);
+let lebar=gambar.width;
+let tinggi=gambar.height;
+const batasDimensi=1600;
+
+if(lebar>batasDimensi||tinggi>batasDimensi){
+const skala=batasDimensi/Math.max(lebar,tinggi);
+lebar=Math.round(lebar*skala);
+tinggi=Math.round(tinggi*skala);
+}
+
+const kanvas=document.createElement("canvas");
+const konteks=kanvas.getContext("2d");
+const kualitas=[0.82,0.72,0.62,0.52];
+let hasil=null;
+
+for(let putaran=0;putaran<12;putaran++){
+kanvas.width=lebar;
+kanvas.height=tinggi;
+konteks.drawImage(gambar,0,0,lebar,tinggi);
+
+const blob=await new Promise(resolve=>{
+kanvas.toBlob(resolve,"image/jpeg",kualitas[putaran%4]);
+});
+
+if(!blob)throw new Error("Gagal mengompres foto.");
+
+hasil=blob;
+if(blob.size<=1200000)break;
+
+if(putaran%4===3){
+lebar=Math.max(1,Math.round(lebar*0.85));
+tinggi=Math.max(1,Math.round(tinggi*0.85));
+}
+}
+
+gambar.close();
+
+if(!hasil||hasil.size>1200000){
+throw new Error("Ukuran foto masih terlalu besar setelah dikompres. Coba foto lain.");
+}
+
+return new File([hasil],"bukti-pembayaran.jpg",{
+type:"image/jpeg",
+lastModified:Date.now()
+});
+}
+
 
 
 
@@ -185,7 +236,7 @@ return;
 }
 
 const label=document.createElement("label");
-label.textContent="Unggah foto bukti transfer (JPG, PNG, atau WebP; maksimal 1,3 MB)";
+label.textContent="Unggah foto bukti transfer (JPG, PNG, atau WebP; foto dikompres otomatis)";
 bagian.appendChild(label);
 const file=document.createElement("input");
 file.type="file";
@@ -199,16 +250,18 @@ if(!file.files[0]){
 tampilkanNotifikasi("Pilih foto bukti transfer terlebih dahulu.");
 return;
 }
-if(file.files[0].size>1300000){
-tampilkanNotifikasi("Ukuran foto maksimal 1,3 MB.");
-return;
-}
 tombol.disabled=true;
 tombol.textContent="Mengirim...";
 try{
+tampilkanNotifikasi("Sedang mengompres foto...","sukses");
+const fotoKompres=await kompresFoto(file.files[0]);
+if(fotoKompres.size>1300000){
+throw new Error("Ukuran foto hasil kompres melebihi batas server.");
+}
 const data=new FormData();
 data.append("campaignId",k.id);
-data.append("foto",file.files[0]);
+data.append("foto",fotoKompres);
+tombol.textContent="Mengirim...";
 await mintaAPI("/campaign/payment-proof",token,{method:"POST",body:data});
 tampilkanNotifikasi("Bukti berhasil dikirim. Memuat status pemeriksaan Admin...","sukses");
 await muatKampanyeSaya();

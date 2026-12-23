@@ -114,7 +114,8 @@ async function muatPromotorOnline(user){
   angka.textContent=Number(data.jumlah_online||0).toLocaleString("id-ID");
  }catch(error){
   console.error("Gagal memuat promotor online:",error);
-  angka.textContent="Gagal";
+  angka.textContent=error.message||"Gagal";
+  angka.title="Periksa koneksi dan akses Worker";
  }
 }
 

@@ -39,6 +39,20 @@ input,select{
 input:focus,select:focus{border-color:#8968f5;box-shadow:0 0 0 3px #7655e522}
 input::placeholder{color:#777184}
 select option{background:#171522;color:#fff}
+.pilihan-peran{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kartu-peran{
+ background:#0c0b12;border:1px solid #393447;border-radius:15px;
+ padding:18px 10px;text-align:center;cursor:pointer;color:#fff;
+ transition:.2s
+}
+.kartu-peran .ikon-peran{font-size:27px;margin-bottom:9px}
+.kartu-peran strong{display:block;font-size:14px;margin-bottom:6px}
+.kartu-peran small{color:#aaa4bd;font-size:11px;line-height:1.5}
+.kartu-peran.aktif{
+ border:1px solid #9a78ff;background:#21183a;
+ box-shadow:0 0 0 2px #8057ed33,0 8px 22px #6849d922
+}
+
 button{
  width:100%;padding:15px;margin-top:12px;border:0;border-radius:12px;
  background:linear-gradient(110deg,#8057ed,#5945dc);
@@ -82,7 +96,19 @@ button:active{transform:scale(.99)}
 </div>
 <div class="field">
  <label for="peran">Daftar sebagai</label>
- <select id="peran" required>
+ <div class="pilihan-peran">
+  <button type="button" class="kartu-peran" data-peran="promotor">
+   <div class="ikon-peran">🎯</div>
+   <strong>Promotor</strong>
+   <small>Kerjakan tugas dan dapatkan penghasilan</small>
+  </button>
+  <button type="button" class="kartu-peran" data-peran="pengiklan">
+   <div class="ikon-peran">📢</div>
+   <strong>Pengiklan</strong>
+   <small>Promosikan produk dan bisnis Anda</small>
+  </button>
+ </div>
+ <select id="peran" required style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none">
   <option value="">Pilih peran</option>
   <option value="promotor">Promotor</option>
   <option value="pengiklan">Pengiklan</option>
@@ -127,6 +153,15 @@ const pesan=document.getElementById("pesan");
 const daftar=document.getElementById("daftar");
 const login=document.getElementById("login");
 const ADMIN_UID="R3rzW1x8eATobfL7dczfX1fKP8F2";
+document.querySelectorAll(".kartu-peran").forEach(kartu=>{
+ kartu.addEventListener("click",()=>{
+  document.getElementById("peran").value=kartu.dataset.peran;
+  document.querySelectorAll(".kartu-peran").forEach(item=>{
+   item.classList.toggle("aktif",item===kartu);
+  });
+ });
+});
+
 
 document.getElementById("keLogin").onclick=()=>{
 daftar.hidden=true;login.hidden=false;pesan.textContent="";

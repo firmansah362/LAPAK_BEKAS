@@ -6,22 +6,36 @@
 <title>Tugas Promotor - ViraLink</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f4f3fb;color:#25213b}
-header{background:linear-gradient(120deg,#6429c8,#3478e8);color:white;padding:24px 18px;border-radius:0 0 22px 22px}
-header h2{margin:0 0 8px}
-main{padding:18px;max-width:650px;margin:auto}
-.info,.task{background:white;padding:17px;border-radius:14px;margin-bottom:15px;box-shadow:0 3px 12px #0000000d}
-.task h3{margin:0 0 9px}
-.task p{line-height:1.5;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-all}.task{min-width:0;max-width:100%;overflow:hidden}
-button{border:0;background:#6739cf;color:white;padding:12px 16px;border-radius:10px;font-weight:bold;cursor:pointer}
+:root{color-scheme:dark}
+body{margin:0;font-family:Arial,sans-serif;background:#09090f;color:#f5f3ff}
+header{background:linear-gradient(135deg,#171025,#35136b);color:white;padding:26px 20px 30px;border-bottom:1px solid #54258a}
+header h2{margin:0 0 9px;font-size:23px}
+header p{color:#d8c5ff;line-height:1.6;margin:0}
+main{padding:20px 16px 35px;max-width:650px;margin:auto}
+.info,.task{background:#15131e;color:#f5f3ff;padding:19px;border:1px solid #30263e;border-radius:18px;margin-bottom:15px;box-shadow:0 8px 24px #0005;min-width:0;max-width:100%;overflow:hidden}
+.info strong{color:#d7b8ff}
+.info h2{font-size:21px;color:#bd8cff;margin:10px 0}
+.task h3{margin:0 0 12px;color:#fff;font-size:18px}
+.task p{line-height:1.65;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;color:#c4bbd0}
+.task strong{display:inline-block;color:#d2a8ff;font-size:17px;margin:5px 0}
+button{border:0;background:linear-gradient(135deg,#8b3dce,#6725ad);color:white;padding:13px 17px;border-radius:12px;font-weight:bold;cursor:pointer;font-size:14px}
 button:disabled{opacity:.55;cursor:wait}
-.secondary{background:#eee9fa;color:#44228c}
-.upload{display:block;margin-top:12px;width:100%;padding:12px;border:1px dashed #aaa;border-radius:10px}
-small{color:#777}
-.status{padding:9px;background:#f0edfa;border-radius:8px;margin:10px 0}
-#pesan{padding:12px;border-radius:9px;margin-bottom:14px;display:none}
-.empty{text-align:center;padding:22px;color:#777}
-section h2{font-size:19px}
+.secondary{background:#21172e;color:#d9baff;border:1px solid #67418a;margin-top:8px}
+.upload{display:block;margin-top:12px;width:100%;padding:13px;border:1px dashed #79549b;border-radius:12px;background:#0e0c15;color:#eee}
+small{color:#aaa1bb;line-height:1.6}
+.status{padding:11px;background:#21172e;border:1px solid #49305f;color:#d9baff;border-radius:10px;margin:12px 0}
+#pesan{padding:13px;border-radius:11px;margin-bottom:15px;display:none;overflow-wrap:anywhere}
+.empty{text-align:center;padding:24px 16px;color:#aaa1bb;background:#15131e;border:1px dashed #40334f;border-radius:15px;line-height:1.6}
+section h2{font-size:19px;color:#f1e8ff;margin:24px 2px 14px}
+input,select,textarea{font:inherit}
+input:focus{outline:2px solid #914de0}
+button:focus-visible{outline:2px solid #d2a8ff;outline-offset:3px}
+@media(max-width:420px){
+ main{padding:16px 12px 30px}
+ .info,.task{padding:17px;border-radius:16px}
+ header{padding:23px 17px 26px}
+ header h2{font-size:21px}
+}
 </style>
 </head>
 <body>

@@ -243,6 +243,9 @@ onAuthStateChanged(auth,async(user)=>{
      areaPembayaran.appendChild(alasan);
     }
 
+    let tombolTerima = null;
+    let tombolTolak = null;
+
     async function periksaBukti(keputusan){
      let alasan = "";
      if(keputusan === "ditolak"){
@@ -292,13 +295,13 @@ onAuthStateChanged(auth,async(user)=>{
     }
 
     if(bukti.status === "menunggu"){
-     const tombolTerima = document.createElement("button");
+     tombolTerima = document.createElement("button");
      tombolTerima.textContent = "Terima Bukti";
      tombolTerima.style.background = "#16834a";
      tombolTerima.style.marginRight = "8px";
      tombolTerima.addEventListener("click",()=>periksaBukti("diterima"));
 
-     const tombolTolak = document.createElement("button");
+     tombolTolak = document.createElement("button");
      tombolTolak.textContent = "Tolak Bukti";
      tombolTolak.style.background = "#c0392b";
      tombolTolak.addEventListener("click",()=>periksaBukti("ditolak"));

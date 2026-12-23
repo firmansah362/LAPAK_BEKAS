@@ -212,6 +212,34 @@ onAuthStateChanged(auth,async(user)=>{
    detail.appendChild(area);
   }
 
+  if(data.status === "disetujui" && data.paymentStatus === "dibayar"){
+   const tombolTutup = document.createElement("button");
+   tombolTutup.textContent = "Tutup Kampanye";
+   tombolTutup.style.marginTop = "20px";
+   tombolTutup.style.background = "#c0392b";
+   tombolTutup.addEventListener("click", async()=>{
+    if(!await tanyaHalaman("Tutup kampanye ini? Pastikan tidak ada tugas aktif yang belum diselesaikan.")) return;
+    tombolTutup.disabled = true;
+    pesan.textContent = "Menutup kampanye...";
+    try{
+     const token = await user.getIdToken();
+     const response = await fetch("https://viralink-api.firmansahisa787.workers.dev/admin/campaign/close",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
+      body:JSON.stringify({campaignId:id})
+     });
+     const hasil = await response.json();
+     if(!response.ok || hasil.status !== "berhasil") throw new Error(hasil.pesan || "Gagal menutup kampanye");
+     pesan.textContent = hasil.pesan;
+     location.reload();
+    }catch(error){
+     pesan.textContent = "Gagal menutup kampanye: "+error.message;
+     tombolTutup.disabled = false;
+    }
+   });
+   detail.appendChild(tombolTutup);
+  }
+
   if(data.status === "disetujui" && data.paymentStatus !== "dibayar"){
    const areaPembayaran = document.createElement("div");
    areaPembayaran.style.marginTop = "20px";

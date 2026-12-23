@@ -31,10 +31,8 @@ button{padding:11px 15px;border:0;border-radius:8px;cursor:pointer;background:#6
 <section class="card">
  <h3>Pengaturan Biaya Transfer</h3>
  <p class="info">Pilih sesuai biaya transfer aktual DANA ke bank atau kuota gratis yang tersedia.</p>
- <select id="biayaTransfer" style="padding:11px;border:1px solid #ccc;border-radius:8px;width:100%;max-width:300px">
-  <option value="0">Rp0 — Gratis</option>
-  <option value="2500">Rp2.500</option>
- </select>
+ <label for="biayaTransfer">Biaya transfer aktual (Rupiah)</label>
+ <input id="biayaTransfer" type="number" min="0" max="100000" step="1" value="0" required style="padding:11px;border:1px solid #ccc;border-radius:8px;width:100%;max-width:300px">
  <p><button id="simpanBiaya">Simpan Biaya Transfer</button></p>
  <p id="pesanBiaya"></p>
 </section>

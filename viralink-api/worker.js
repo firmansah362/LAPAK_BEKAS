@@ -447,8 +447,8 @@ export default {
         const body = await request.json();
         const biaya = body.transfer_fee;
 
-        if (biaya !== 0 && biaya !== 2500) {
-          return json({status:"gagal",pesan:"Biaya transfer hanya boleh Rp0 atau Rp2.500"},400);
+        if (!Number.isSafeInteger(biaya) || biaya < 0 || biaya > 100000) {
+          return json({status:"gagal",pesan:"Biaya transfer harus berupa angka bulat antara Rp0 dan Rp100.000"},400);
         }
 
         const hasil = await env.DB.prepare(
@@ -706,7 +706,7 @@ export default {
           "SELECT transfer_fee FROM withdrawal_settings WHERE id=1"
         ).first();
 
-        if (!pengaturanBiaya || ![0, 2500].includes(pengaturanBiaya.transfer_fee)) {
+        if (!pengaturanBiaya || !Number.isSafeInteger(pengaturanBiaya.transfer_fee) || pengaturanBiaya.transfer_fee < 0 || pengaturanBiaya.transfer_fee > 100000) {
           return json({status:"gagal",pesan:"Pengaturan biaya transfer belum valid"},500);
         }
 
@@ -757,8 +757,32 @@ export default {
           env.DB.prepare(`
             INSERT INTO withdrawal_requests
               (id, promotor_uid, amount, transfer_fee, bank_name, account_number, account_name, status, requested_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'menunggu', ?)
-          `).bind(id, auth.uid, amount, transferFee, bankName, accountNumber, accountName, waktu),
+            SELECT ?, ?, ?, ?, ?, ?, ?, 'menunggu', ?
+            WHERE (
+              SELECT COUNT(*) FROM campaign_tasks
+              WHERE promotor_uid = ?
+                AND status = 'disetujui'
+                AND id IN (${placeholders})
+                AND NOT EXISTS (
+                  SELECT 1 FROM withdrawal_items wi
+                  WHERE wi.task_id = campaign_tasks.id
+                )
+            ) = ?
+            AND (
+              SELECT COALESCE(SUM(reward), 0) FROM campaign_tasks
+              WHERE promotor_uid = ?
+                AND status = 'disetujui'
+                AND id IN (${placeholders})
+                AND NOT EXISTS (
+                  SELECT 1 FROM withdrawal_items wi
+                  WHERE wi.task_id = campaign_tasks.id
+                )
+            ) = ?
+          `).bind(
+            id, auth.uid, amount, transferFee, bankName, accountNumber, accountName, waktu,
+            auth.uid, ...pilihan, pilihan.length,
+            auth.uid, ...pilihan, amount
+          ),
 
           env.DB.prepare(`
             INSERT INTO withdrawal_items (request_id, task_id)
@@ -766,10 +790,13 @@ export default {
             WHERE promotor_uid = ?
               AND status = 'disetujui'
               AND id IN (${placeholders})
+              AND EXISTS (
+                SELECT 1 FROM withdrawal_requests WHERE id = ?
+              )
               AND NOT EXISTS (
                 SELECT 1 FROM withdrawal_items wi WHERE wi.task_id = campaign_tasks.id
               )
-          `).bind(id, auth.uid, ...pilihan)
+          `).bind(id, auth.uid, ...pilihan, id)
         ]);
 
         if (!hasil[1]?.meta || hasil[1].meta.changes !== pilihan.length) {
@@ -864,15 +891,34 @@ export default {
               SELECT 1 FROM campaign_tasks
               WHERE campaign_id = ? AND promotor_uid = ?
             )
+            AND NOT EXISTS (
+              SELECT 1 FROM finance_transactions
+              WHERE campaign_id = ?
+                AND category = 'pengembalian_dana'
+                AND direction = 'keluar'
+            )
         `).bind(
           taskId, campaignId, auth.uid, pengiklanUid,
           reward, claimedAt, dayKey,
           campaignId, kuota,
           auth.uid, dayKey,
-          campaignId, auth.uid
+          campaignId, auth.uid,
+          campaignId
         ).run();
 
         if (Number(hasil.meta?.changes || 0) !== 1) {
+          const pengembalian = await env.DB.prepare(`
+            SELECT 1 AS ada FROM finance_transactions
+            WHERE campaign_id = ?
+              AND category = 'pengembalian_dana'
+              AND direction = 'keluar'
+            LIMIT 1
+          `).bind(campaignId).first();
+
+          if (pengembalian) {
+            return json({status:"gagal",pesan:"Kampanye sudah menerima pengembalian dana dan tidak menerima tugas baru"},409);
+          }
+
           const existing = await env.DB.prepare(
             "SELECT id FROM campaign_tasks WHERE campaign_id = ? AND promotor_uid = ?"
           ).bind(campaignId,auth.uid).first();
@@ -1085,6 +1131,7 @@ export default {
             UPDATE withdrawal_requests
             SET status='dibayar', paid_at=?, paid_by=?
             WHERE id=? AND status IN ('menunggu','diproses')
+              AND transfer_fee < amount
               AND amount = (
                 SELECT COALESCE(SUM(ct.reward),0)
                 FROM withdrawal_items wi
@@ -1140,12 +1187,29 @@ export default {
             FROM withdrawal_requests
             WHERE id=? AND status='dibayar'
               AND paid_at=? AND paid_by=?
+          `).bind(auth.uid,requestId,waktu,auth.uid),
+
+          env.DB.prepare(`
+            INSERT INTO finance_transactions
+              (id,direction,category,amount,description,reference_id,actor_uid)
+            SELECT
+              id || ':biaya_transfer',
+              'keluar',
+              'biaya_transfer',
+              transfer_fee,
+              'Biaya transfer penarikan promotor ' || id,
+              id,
+              ?
+            FROM withdrawal_requests
+            WHERE id=? AND status='dibayar'
+              AND paid_at=? AND paid_by=? AND transfer_fee>0
           `).bind(auth.uid,requestId,waktu,auth.uid)
         ]);
 
         if (!hasil[0]?.meta || hasil[0].meta.changes !== 1 ||
             !hasil[1]?.meta || hasil[1].meta.changes < 1 ||
-            !hasil[2]?.meta || hasil[2].meta.changes !== 1) {
+            !hasil[2]?.meta || hasil[2].meta.changes !== 1 ||
+            !hasil[3]?.meta || hasil[3].meta.changes > 1) {
           return json({status:"gagal",pesan:"Penarikan tidak ditemukan, tidak valid, atau sudah diproses"},409);
         }
 
@@ -1390,6 +1454,41 @@ export default {
         });
       } catch {
         return json({ status: "gagal", pesan: "Simulasi tagihan tidak dapat diproses" }, 500);
+      }
+    }
+
+    if (url.pathname === "/admin/campaign/close" && request.method === "POST") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+
+        const body = await request.json();
+        const campaignId = typeof body.campaignId === "string" ? body.campaignId.trim() : "";
+        if (!campaignId || campaignId.length > 200) {
+          return json({status:"gagal",pesan:"ID kampanye tidak valid"},400);
+        }
+
+        const dokumenUrl = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/campaigns/${encodeURIComponent(campaignId)}`;
+        const cek = await fetch(dokumenUrl,{headers:{Authorization:`Bearer ${auth.token}`}});
+        if (!cek.ok) return json({status:"gagal",pesan:"Kampanye tidak ditemukan"},404);
+
+        const kampanye = await cek.json();
+        const fields = kampanye.fields || {};
+        if (fields.status?.stringValue !== "disetujui" ||
+            fields.paymentStatus?.stringValue !== "dibayar") {
+          return json({status:"gagal",pesan:"Hanya kampanye disetujui dan sudah dibayar yang dapat ditutup"},409);
+        }
+
+        const tutup = await fetch(`${dokumenUrl}?updateMask.fieldPaths=status`,{
+          method:"PATCH",
+          headers:{Authorization:`Bearer ${auth.token}`,"Content-Type":"application/json"},
+          body:JSON.stringify({fields:{status:{stringValue:"ditutup"}}})
+        });
+        if (!tutup.ok) return json({status:"gagal",pesan:"Gagal menutup kampanye"},403);
+
+        return json({status:"berhasil",pesan:"Kampanye berhasil ditutup",campaignId});
+      } catch {
+        return json({status:"gagal",pesan:"Proses penutupan kampanye gagal"},500);
       }
     }
 
@@ -1887,11 +1986,12 @@ export default {
         if (url.pathname === "/finance/transactions" && request.method === "POST") {
           const body = await request.json();
           const { arah, kategori, jumlah, keterangan, referensi } = body;
+          const campaignId = typeof body.campaignId === "string" ? body.campaignId.trim() : "";
 
           const aturan = {
             biaya_layanan: "masuk",
             dana_kampanye: "masuk",
-            pembayaran_promotor: "keluar",
+            pengembalian_dana: "keluar",
             operasional: "keluar"
           };
 
@@ -1910,20 +2010,83 @@ export default {
           }
 
           const id = crypto.randomUUID();
+          const ref = typeof referensi === "string" ? referensi.trim() : "";
 
-          await env.DB.prepare(`
-            INSERT INTO finance_transactions
-            (id, direction, category, amount, description, reference_id, actor_uid)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-          `).bind(
-            id,
-            arah,
-            kategori,
-            jumlah,
-            keterangan.trim(),
-            typeof referensi === "string" ? referensi.trim() : null,
-            auth.uid
-          ).run();
+          if (kategori === "pengembalian_dana" && (!ref || !campaignId || campaignId.length > 200)) {
+            return json({
+              status: "gagal",
+              pesan: "ID kampanye dan nomor referensi bukti pengembalian wajib diisi."
+            }, 400);
+          }
+
+          if (kategori === "pengembalian_dana") {
+            const urlKampanye = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/campaigns/${encodeURIComponent(campaignId)}`;
+            const cekKampanye = await fetch(urlKampanye, {
+              headers: { Authorization: `Bearer ${auth.token}` }
+            });
+
+            if (!cekKampanye.ok) {
+              return json({status:"gagal",pesan:"Kampanye tidak ditemukan"},404);
+            }
+
+            const dataKampanye = await cekKampanye.json();
+            if (dataKampanye.fields?.status?.stringValue !== "ditutup") {
+              return json({status:"gagal",pesan:"Kampanye harus ditutup sebelum dana dikembalikan"},409);
+            }
+
+            const hasilRefund = await env.DB.prepare(`
+              INSERT INTO finance_transactions
+              (id, direction, category, amount, description, reference_id, actor_uid, campaign_id)
+              SELECT ?, ?, ?, ?, ?, ?, ?, ?
+              WHERE NOT EXISTS (
+                SELECT 1 FROM campaign_tasks
+                WHERE campaign_id = ?
+                  AND status IN ('diambil', 'dikirim', 'disetujui')
+              )
+              AND ? <= (
+                SELECT
+                  COALESCE((
+                    SELECT SUM(amount)
+                    FROM finance_transactions
+                    WHERE category = 'dana_kampanye'
+                      AND direction = 'masuk'
+                      AND COALESCE(campaign_id, reference_id) = ?
+                  ), 0)
+                  - COALESCE((
+                    SELECT SUM(reward)
+                    FROM campaign_tasks
+                    WHERE campaign_id = ?
+                      AND status <> 'ditolak'
+                  ), 0)
+                  - COALESCE((
+                    SELECT SUM(amount)
+                    FROM finance_transactions
+                    WHERE category = 'pengembalian_dana'
+                      AND direction = 'keluar'
+                      AND campaign_id = ?
+                  ), 0)
+              )
+            `).bind(
+              id, arah, kategori, jumlah, keterangan.trim(), ref, auth.uid,
+              campaignId, campaignId, jumlah, campaignId, campaignId, campaignId
+            ).run();
+
+            if (!hasilRefund.meta || hasilRefund.meta.changes !== 1) {
+              return json({
+                status: "gagal",
+                pesan: "Pengembalian melebihi sisa Dana Titipan kampanye tersebut."
+              }, 409);
+            }
+          } else {
+            await env.DB.prepare(`
+              INSERT INTO finance_transactions
+              (id, direction, category, amount, description, reference_id, actor_uid, campaign_id)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            `).bind(
+              id, arah, kategori, jumlah, keterangan.trim(),
+              ref || null, auth.uid, campaignId || null
+            ).run();
+          }
 
           return json({
             status: "berhasil",
@@ -1935,7 +2098,7 @@ export default {
         if (url.pathname === "/finance/transactions" && request.method === "GET") {
           const hasil = await env.DB.prepare(`
             SELECT id, direction, category, amount, description,
-                   reference_id, created_at
+                   reference_id, campaign_id, created_at
             FROM finance_transactions
             ORDER BY created_at DESC
             LIMIT 100
@@ -1951,13 +2114,34 @@ export default {
               COALESCE(SUM(CASE WHEN direction = 'keluar' THEN amount ELSE 0 END), 0) AS total_keluar,
               COALESCE(SUM(CASE WHEN category = 'biaya_layanan' AND direction = 'masuk' THEN amount ELSE 0 END), 0) AS pendapatan_layanan,
               COALESCE(SUM(CASE WHEN category = 'dana_kampanye' AND direction = 'masuk' THEN amount ELSE 0 END), 0) AS dana_kampanye,
-              COALESCE(SUM(CASE WHEN category = 'pembayaran_promotor' AND direction = 'keluar' THEN amount ELSE 0 END), 0) AS pembayaran_promotor,
+              COALESCE(SUM(CASE WHEN category = 'pengembalian_dana' AND direction = 'keluar' THEN amount ELSE 0 END), 0) AS pengembalian_dana,
+              COALESCE(SUM(CASE WHEN category = 'biaya_transfer' AND direction = 'keluar' THEN amount ELSE 0 END), 0) AS biaya_transfer,
               COALESCE(SUM(CASE WHEN category = 'operasional' AND direction = 'keluar' THEN amount ELSE 0 END), 0) AS biaya_operasional
             FROM finance_transactions
           `).first();
 
+          const pembayaran = await env.DB.prepare(`
+            SELECT COALESCE(SUM(reward), 0) AS jumlah
+            FROM campaign_tasks
+            WHERE status = 'dibayar'
+          `).first();
+
+          hasil.pembayaran_promotor = pembayaran.jumlah;
+
+          const kewajiban = await env.DB.prepare(`
+            SELECT COALESCE(SUM(reward), 0) AS jumlah
+            FROM campaign_tasks
+            WHERE status IN ('diambil', 'dikirim', 'disetujui')
+          `).first();
+
+          hasil.kewajiban_promotor = kewajiban.jumlah;
+
           const saldoKas = hasil.total_masuk - hasil.total_keluar;
-          const saldoDanaTitipan = hasil.dana_kampanye - hasil.pembayaran_promotor;
+          const saldoDanaTitipan =
+            hasil.dana_kampanye -
+            hasil.pembayaran_promotor -
+            hasil.kewajiban_promotor -
+            hasil.pengembalian_dana;
 
           return json({
             status: "berhasil",

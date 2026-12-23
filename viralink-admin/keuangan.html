@@ -57,7 +57,9 @@ a{color:#6554e8;text-decoration:none}
 <div class="card"><div class="label">Dana Titipan Kampanye</div><div class="number" id="titipan">Rp0</div></div>
 <div class="card"><div class="label">Saldo Kas Bebas</div><div class="number" id="kasBebas">Rp0</div></div>
 <div class="card"><div class="label">Pembayaran Promotor</div><div class="number" id="pembayaran">Rp0</div></div>
+<div class="card"><div class="label">Kewajiban Reward Promotor</div><div class="number" id="kewajibanPromotor">Rp0</div></div>
 <div class="card"><div class="label">Biaya Operasional</div><div class="number" id="operasional">Rp0</div></div>
+<div class="card"><div class="label">Biaya Transfer Penarikan</div><div class="number" id="biayaTransfer">Rp0</div></div>
 <div class="card"><div class="label">Pendapatan Bersih</div><div class="number" id="bersih">Rp0</div></div>
 </div>
 
@@ -74,6 +76,11 @@ a{color:#6554e8;text-decoration:none}
 
 <label for="kategori">Kategori</label>
 <select id="kategori" required></select>
+
+<div id="grupKampanye" hidden>
+<label for="campaignId">ID Kampanye yang dikembalikan dananya</label>
+<input id="campaignId" type="text" maxlength="200" placeholder="Masukkan ID kampanye">
+</div>
 
 <label for="jumlah">Jumlah (Rupiah)</label>
 <input id="jumlah" type="number" min="1" step="1" placeholder="Contoh: 5000" required>
@@ -118,7 +125,7 @@ function kategori(){
   ["dana_kampanye","Dana kampanye"]
  ]
  :[
-  ["pembayaran_promotor","Pembayaran promotor"],
+  ["pengembalian_dana","Pengembalian dana kampanye"],
   ["operasional","Biaya operasional"]
  ];
  $("kategori").replaceChildren();
@@ -128,6 +135,9 @@ function kategori(){
   opsi.textContent=nama;
   $("kategori").appendChild(opsi);
  });
+ const refund=$("kategori").value==="pengembalian_dana";
+ $("grupKampanye").hidden=!refund;
+ $("campaignId").required=refund;
 }
 
 async function panggil(path,opsi={}){
@@ -163,7 +173,9 @@ async function muatData(){
   $("titipan").textContent=rupiah(k.saldo_dana_titipan);
   $("kasBebas").textContent=rupiah(k.saldo_kas_bebas);
   $("pembayaran").textContent=rupiah(k.pembayaran_promotor);
+  $("kewajibanPromotor").textContent=rupiah(k.kewajiban_promotor);
   $("operasional").textContent=rupiah(k.biaya_operasional);
+  $("biayaTransfer").textContent=rupiah(k.biaya_transfer);
   $("bersih").textContent=rupiah(k.pendapatan_bersih);
 
   $("riwayat").replaceChildren();
@@ -181,7 +193,7 @@ async function muatData(){
     const ket=document.createElement("div");
     ket.textContent=t.description||"-";
     const ref=document.createElement("small");
-    ref.textContent="Referensi: "+(t.reference_id||"-")+" | "+(t.created_at||"");
+    ref.textContent="Referensi: "+(t.reference_id||"-")+" | Kampanye: "+(t.campaign_id||"-")+" | "+(t.created_at||"");
     item.append(judul,nilai,ket,ref);
     $("riwayat").appendChild(item);
    });
@@ -214,6 +226,11 @@ onAuthStateChanged(auth,async user=>{
 });
 
 $("arah").addEventListener("change",kategori);
+$("kategori").addEventListener("change",()=>{
+ const refund=$("kategori").value==="pengembalian_dana";
+ $("grupKampanye").hidden=!refund;
+ $("campaignId").required=refund;
+});
 $("muat").addEventListener("click",async()=>{
  if(!pengguna)return;
  try{
@@ -244,7 +261,8 @@ $("formTransaksi").addEventListener("submit",async event=>{
     kategori:$("kategori").value,
     jumlah,
     keterangan:$("keterangan").value.trim(),
-    referensi:$("referensi").value.trim()
+    referensi:$("referensi").value.trim(),
+    campaignId:$("campaignId").value.trim()
    })
   });
   $("formTransaksi").reset();

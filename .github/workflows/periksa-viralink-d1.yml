@@ -10,6 +10,9 @@ jobs:
   inspect:
     runs-on: ubuntu-latest
     steps:
+      - name: Unduh repositori
+        uses: actions/checkout@v4
+
       - name: Periksa struktur database D1
         uses: cloudflare/wrangler-action@v4
         with:

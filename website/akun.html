@@ -6,46 +6,111 @@
 <title>Akun ViraLink</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:25px 16px;background:#f2f3ff;font-family:Arial;color:#17213d}
-.card{max-width:420px;margin:35px auto;background:white;padding:25px;border-radius:20px;box-shadow:0 8px 30px #0001}
-h2{text-align:center;color:#6554e8}
-input,select,button{width:100%;padding:14px;margin:9px 0;border:1px solid #ddd;border-radius:10px;font-size:15px}
-button{background:#6554e8;color:white;border:0;font-weight:bold}
-.ganti{text-align:center;color:#6554e8;cursor:pointer;margin-top:18px}
-#pesan{text-align:center;font-size:14px;line-height:1.5}
+body{
+ margin:0;min-height:100vh;padding:28px 16px;
+ display:flex;align-items:center;justify-content:center;
+ background:radial-gradient(ellipse at top,#24164b 0%,#0b0b12 48%,#050507 100%);
+ font-family:Arial,sans-serif;color:#fff;
+}
+.card{
+ width:100%;max-width:430px;margin:20px auto;padding:30px 25px;
+ background:linear-gradient(160deg,#171522,#101016);
+ border:1px solid #39304f;border-radius:24px;
+ box-shadow:0 20px 70px #0009,0 0 35px #7655e51c;
+}
+.brand{text-align:center;margin-bottom:28px}
+.brand-icon{
+ width:58px;height:58px;margin:0 auto 12px;border-radius:18px;
+ display:grid;place-items:center;
+ background:linear-gradient(135deg,#8b5cf6,#5141d9);
+ box-shadow:0 8px 28px #7655e555;
+ font-size:21px;font-weight:900;color:white;
+}
+.brand h2{margin:0;color:#fff;font-size:27px;letter-spacing:.5px}
+.brand p{margin:9px 0 0;color:#aaa4bd;font-size:13px;line-height:1.6}
+h3{font-size:21px;margin:0 0 20px;color:#fff}
+.field{margin:15px 0}
+.field label{display:block;margin-bottom:8px;color:#c9c3d8;font-size:13px}
+input,select{
+ width:100%;padding:15px 14px;margin:0;
+ border:1px solid #393447;border-radius:12px;
+ background:#0c0b12;color:#fff;font-size:15px;outline:none;
+}
+input:focus,select:focus{border-color:#8968f5;box-shadow:0 0 0 3px #7655e522}
+input::placeholder{color:#777184}
+select option{background:#171522;color:#fff}
+button{
+ width:100%;padding:15px;margin-top:12px;border:0;border-radius:12px;
+ background:linear-gradient(110deg,#8057ed,#5945dc);
+ color:white;font-size:15px;font-weight:bold;cursor:pointer;
+ box-shadow:0 8px 22px #6849d944;
+}
+button:active{transform:scale(.99)}
+.ganti{
+ text-align:center;color:#b9a5ff;cursor:pointer;margin:22px 0 4px;
+ font-size:14px;
+}
+.ganti:hover{color:#fff}
+#pesan{min-height:20px;text-align:center;font-size:13px;line-height:1.6;color:#c9baff;margin:18px 0 0;overflow-wrap:anywhere}
+.card-footer{text-align:center;color:#777184;font-size:11px;margin-top:24px}
+[hidden]{display:none!important}
+@media(max-width:380px){.card{padding:25px 19px}}
 </style>
 </head>
 <body>
 <div class="card">
-<h2>ViraLink</h2>
+<div class="brand">
+ <div class="brand-icon">VL</div>
+ <h2>ViraLink</h2>
+ <p>Hubungkan Promosi, Raih Peluang</p>
+</div>
 
 <div id="daftar">
-<h3>Buat Akun</h3>
+<h3>Buat Akun Baru</h3>
 <form id="formDaftar">
-<input id="nama" placeholder="Nama lengkap" required>
-<input id="emailDaftar" type="email" placeholder="Alamat email" required>
-<input id="passwordDaftar" type="password" placeholder="Password (minimal 6 karakter)" minlength="6" required>
-<select id="peran" required>
-<option value="">Pilih peran</option>
-<option value="promotor">Promotor</option>
-<option value="pengiklan">Pengiklan</option>
-</select>
-<button type="submit">Daftar Sekarang</button>
+<div class="field">
+ <label for="nama">Nama lengkap</label>
+ <input id="nama" placeholder="Masukkan nama lengkap" required>
+</div>
+<div class="field">
+ <label for="emailDaftar">Alamat email</label>
+ <input id="emailDaftar" type="email" placeholder="nama@email.com" required>
+</div>
+<div class="field">
+ <label for="passwordDaftar">Password</label>
+ <input id="passwordDaftar" type="password" placeholder="Minimal 6 karakter" minlength="6" required>
+</div>
+<div class="field">
+ <label for="peran">Daftar sebagai</label>
+ <select id="peran" required>
+  <option value="">Pilih peran</option>
+  <option value="promotor">Promotor</option>
+  <option value="pengiklan">Pengiklan</option>
+ </select>
+</div>
+<button type="submit">Buat Akun Sekarang</button>
 </form>
 <p class="ganti" id="keLogin">Sudah punya akun? Login</p>
 </div>
 
 <div id="login" hidden>
-<h3>Masuk Akun</h3>
+<h3>Selamat Datang Kembali!</h3>
 <form id="formLogin">
-<input id="emailLogin" type="email" placeholder="Alamat email" required>
-<input id="passwordLogin" type="password" placeholder="Password" required>
-<button type="submit">Login</button>
+<div class="field">
+ <label for="emailLogin">Alamat email</label>
+ <input id="emailLogin" type="email" placeholder="nama@email.com" required>
+</div>
+<div class="field">
+ <label for="passwordLogin">Password</label>
+ <input id="passwordLogin" type="password" placeholder="Masukkan password" required>
+</div>
+<button type="submit">Masuk Sekarang</button>
 </form>
-<p class="ganti" id="keDaftar">Belum punya akun? Daftar</p>
+<p class="ganti" id="keDaftar">Belum punya akun? Buat Akun</p>
 </div>
 
 <p id="pesan"></p>
+<div class="card-footer">ViraLink © 2026</div>
 </div>
 
 <script type="module">

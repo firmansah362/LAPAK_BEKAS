@@ -108,6 +108,10 @@ async function verifikasiPengiklan(request, env) {
   const auth = await verifikasiToken(request, env);
   if (!auth.ok) return auth;
 
+  if (auth.uid === ADMIN_UID) {
+    return await verifikasiAdmin(request, env);
+  }
+
   const profilUrl =
     `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/users/${auth.uid}`;
 
@@ -1360,7 +1364,7 @@ export default {
 
         const profil = await profilResponse.json();
 
-        if (profil.fields?.role?.stringValue !== "pengiklan") {
+        if (profil.fields?.role?.stringValue !== "pengiklan" && auth.uid !== ADMIN_UID) {
           return json({ status: "ditolak", pesan: "Fitur ini khusus pengiklan" }, 403);
         }
 

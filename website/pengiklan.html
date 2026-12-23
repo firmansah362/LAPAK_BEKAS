@@ -52,6 +52,7 @@ import {auth,db} from "./firebase.js";
 import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
+const ADMIN_UID="R3rzW1x8eATobfL7dczfX1fKP8F2";
 onAuthStateChanged(auth,async(user)=>{
 if(!user){
 location.href="akun.html";
@@ -66,12 +67,12 @@ location.href="akun.html";
 return;
 }
 const data=hasil.data();
-if(data.role!=="pengiklan"){
+if(data.role!=="pengiklan" && user.uid!==ADMIN_UID){
 
 location.href="dashboard.html";
 return;
 }
-document.getElementById("nama").textContent=data.nama;
+document.getElementById("nama").textContent=user.uid===ADMIN_UID?"Akun Admin":data.nama;
 document.getElementById("email").textContent=user.email;
 }catch(error){
 document.getElementById("pesanHalaman").textContent = "Gagal memuat profil: " + error.message;

@@ -61,6 +61,7 @@ doc,setDoc,getDoc,serverTimestamp
 const pesan=document.getElementById("pesan");
 const daftar=document.getElementById("daftar");
 const login=document.getElementById("login");
+const ADMIN_UID="R3rzW1x8eATobfL7dczfX1fKP8F2";
 
 document.getElementById("keLogin").onclick=()=>{
 daftar.hidden=true;login.hidden=false;pesan.textContent="";
@@ -104,7 +105,9 @@ return;
 }
 const data=profil.data();
 pesan.textContent="Login berhasil! Mengarahkan ke dashboard...";
-if(data.role==="promotor"){
+if(hasil.user.uid===ADMIN_UID){
+location.href="pengiklan.html";
+}else if(data.role==="promotor"){
 location.href="dashboard.html";
 }else if(data.role==="pengiklan"){
 location.href="pengiklan.html";

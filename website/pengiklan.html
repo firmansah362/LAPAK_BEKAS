@@ -26,6 +26,7 @@ footer{text-align:center;color:#75809a;padding:20px;font-size:12px}
 <div class="label">Selamat datang</div>
 <h2 id="nama">Memuat...</h2>
 <div class="label" id="email"></div>
+<p id="pesanHalaman" aria-live="polite"></p>
 </div>
 
 <div class="card">
@@ -59,21 +60,21 @@ return;
 try{
 const hasil=await getDoc(doc(db,"users",user.uid));
 if(!hasil.exists()){
-alert("Profil tidak ditemukan.");
+
 await signOut(auth);
 location.href="akun.html";
 return;
 }
 const data=hasil.data();
 if(data.role!=="pengiklan"){
-alert("Halaman ini khusus pengiklan.");
+
 location.href="dashboard.html";
 return;
 }
 document.getElementById("nama").textContent=data.nama;
 document.getElementById("email").textContent=user.email;
 }catch(error){
-alert("Gagal memuat profil: "+error.message);
+document.getElementById("pesanHalaman").textContent = "Gagal memuat profil: " + error.message;
 }
 });
 

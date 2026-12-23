@@ -206,8 +206,8 @@ onAuthStateChanged(auth,async user=>{
  try{
   const snap=await getDoc(doc(db,"admins",user.uid));
   if(user.uid!=="R3rzW1x8eATobfL7dczfX1fKP8F2"||!snap.exists()||snap.data().aktif!==true){
-   alert("Akses khusus admin aktif.");
-   location.href="index.html";
+   $("pesan").textContent="Akses khusus admin aktif diperlukan. Mengarahkan ke halaman login...";
+   setTimeout(()=>location.href="index.html",1200);
    return;
   }
   await muatPengaturan();

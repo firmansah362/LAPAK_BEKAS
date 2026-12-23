@@ -45,6 +45,41 @@ function rupiah(nilai){
  return "Rp"+Number(nilai||0).toLocaleString("id-ID");
 }
 
+function tanyaHalaman(teks, mintaAlasan=false){
+ return new Promise(resolve=>{
+  const latar=document.createElement("div");
+  latar.style.cssText="position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;padding:20px;z-index:9999";
+  const kotak=document.createElement("div");
+  kotak.style.cssText="background:white;padding:22px;border-radius:14px;width:100%;max-width:420px";
+  const judul=document.createElement("p");
+  judul.textContent=teks;
+  kotak.appendChild(judul);
+  let input=null;
+  if(mintaAlasan){
+   input=document.createElement("textarea");
+   input.placeholder="Masukkan alasan...";
+   input.style.cssText="width:100%;min-height:90px;padding:10px;border:1px solid #ccd2e5;border-radius:8px";
+   kotak.appendChild(input);
+  }
+  const batal=document.createElement("button");
+  batal.textContent="Batal";
+  batal.style.background="#777";
+  batal.style.marginRight="8px";
+  batal.onclick=()=>{latar.remove();resolve(null);};
+  const lanjut=document.createElement("button");
+  lanjut.textContent=mintaAlasan?"Kirim":"Ya, Lanjutkan";
+  lanjut.onclick=()=>{
+   const nilai=input?input.value.trim():true;
+   latar.remove();
+   resolve(nilai);
+  };
+  kotak.append(batal,lanjut);
+  latar.appendChild(kotak);
+  document.body.appendChild(latar);
+  if(input)input.focus();
+ });
+}
+
 function tambah(label,nilai){
  const baris=document.createElement("div");
  baris.className="field";
@@ -132,7 +167,7 @@ onAuthStateChanged(auth,async(user)=>{
     tombol.style.background = warna;
 
     tombol.addEventListener("click",async()=>{
-     if(!confirm("Yakin ingin mengubah status menjadi "+status+"?")) return;
+     if(!await tanyaHalaman("Yakin ingin mengubah status menjadi "+status+"?")) return;
 
      tombol.disabled = true;
      pesan.textContent = "Menyimpan perubahan...";
@@ -249,16 +284,16 @@ onAuthStateChanged(auth,async(user)=>{
     async function periksaBukti(keputusan){
      let alasan = "";
      if(keputusan === "ditolak"){
-      alasan = prompt("Masukkan alasan penolakan bukti:");
+      alasan = await tanyaHalaman("Masukkan alasan penolakan bukti:", true);
       if(alasan === null) return;
       alasan = alasan.trim();
       if(!alasan){
-       alert("Alasan penolakan wajib diisi.");
+       pesan.textContent = "Alasan penolakan wajib diisi.";
        return;
       }
      }
 
-     if(!confirm(keputusan === "diterima"
+     if(!await tanyaHalaman(keputusan === "diterima"
        ? "Terima bukti pembayaran ini setelah mencocokkannya dengan uang yang benar-benar masuk?"
        : "Tolak bukti pembayaran ini?")) return;
 
@@ -285,8 +320,8 @@ onAuthStateChanged(auth,async(user)=>{
        throw new Error(dataHasil.pesan || "Pemeriksaan gagal.");
       }
 
-      alert(dataHasil.pesan);
-      location.reload();
+      pesan.textContent = dataHasil.pesan;
+      setTimeout(()=>location.reload(),1000);
      }catch(error){
       pesan.textContent = "Gagal memeriksa bukti: " + error.message;
       tombolTerima.disabled = false;
@@ -319,7 +354,7 @@ onAuthStateChanged(auth,async(user)=>{
      tombolBayar.style.background = "#16834a";
 
      tombolBayar.addEventListener("click",async()=>{
-      if(!confirm("Pastikan uang benar-benar sudah masuk. Catat pembayaran kampanye ini ke Keuangan?")) return;
+      if(!await tanyaHalaman("Pastikan uang benar-benar sudah masuk. Catat pembayaran kampanye ini ke Keuangan?")) return;
 
       tombolBayar.disabled = true;
       pesan.textContent = "Mencatat pembayaran...";
@@ -339,8 +374,8 @@ onAuthStateChanged(auth,async(user)=>{
         throw new Error(hasilAPI.pesan || "Pembayaran gagal dicatat.");
        }
 
-       alert(hasilAPI.pesan);
-       location.reload();
+       pesan.textContent = hasilAPI.pesan;
+       setTimeout(()=>location.reload(),1000);
       }catch(error){
        pesan.textContent = "Gagal mencatat pembayaran: " + error.message;
        tombolBayar.disabled = false;

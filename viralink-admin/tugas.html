@@ -64,6 +64,40 @@ function buatTeks(tag,isi){
  return el;
 }
 
+function tanyaHalaman(teks,mintaAlasan=false){
+ return new Promise(resolve=>{
+  const latar=document.createElement("div");
+  latar.style.cssText="position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;padding:20px;z-index:9999";
+  const kotak=document.createElement("div");
+  kotak.style.cssText="background:white;padding:22px;border-radius:14px;width:100%;max-width:420px";
+  const judul=document.createElement("p");
+  judul.textContent=teks;
+  kotak.appendChild(judul);
+  let input=null;
+  if(mintaAlasan){
+   input=document.createElement("textarea");
+   input.placeholder="Masukkan alasan...";
+   input.style.cssText="width:100%;min-height:90px;padding:10px;border:1px solid #ccd2e5;border-radius:8px";
+   kotak.appendChild(input);
+  }
+  const batal=document.createElement("button");
+  batal.textContent="Batal";
+  batal.style.background="#777";
+  batal.style.marginRight="8px";
+  batal.onclick=()=>{latar.remove();resolve(null);};
+  const lanjut=document.createElement("button");
+  lanjut.textContent=mintaAlasan?"Kirim":"Ya, Lanjutkan";
+  lanjut.onclick=()=>{
+   latar.remove();
+   resolve(input?input.value.trim():true);
+  };
+  kotak.append(batal,lanjut);
+  latar.appendChild(kotak);
+  document.body.appendChild(latar);
+  if(input)input.focus();
+ });
+}
+
 async function lihatBukti(taskId,wadah,tombol){
  tombol.disabled=true;
  tombol.textContent="Memuat foto...";
@@ -96,13 +130,13 @@ async function lihatBukti(taskId,wadah,tombol){
 async function putuskanTugas(taskId,keputusan){
  let alasan="";
  if(keputusan==="disetujui"){
-  if(!confirm("Yakin ingin menyetujui tugas ini?"))return;
+  if(!await tanyaHalaman("Yakin ingin menyetujui tugas ini?"))return;
  }else{
-  alasan=prompt("Masukkan alasan penolakan tugas:");
+  alasan=await tanyaHalaman("Masukkan alasan penolakan tugas:",true);
   if(alasan===null)return;
   alasan=alasan.trim();
   if(!alasan){
-   alert("Alasan penolakan wajib diisi.");
+   $("pesan").textContent="Alasan penolakan wajib diisi.";
    return;
   }
  }
@@ -113,16 +147,15 @@ async function putuskanTugas(taskId,keputusan){
    method:"POST",
    body:JSON.stringify({taskId,keputusan,alasan})
   });
-  alert(keputusan==="disetujui"?"Tugas berhasil disetujui.":"Tugas berhasil ditolak.");
+  $("pesan").textContent=keputusan==="disetujui"?"Tugas berhasil disetujui.":"Tugas berhasil ditolak.";
   await muatTugas();
  }catch(error){
-  alert("Keputusan gagal: "+error.message);
+  $("pesan").textContent="Keputusan gagal: "+error.message;
  }
 }
 
-
 async function bayarPromotor(taskId,promotorUid,reward){
- const yakin=confirm(
+ const yakin=await tanyaHalaman(
   "KONFIRMASI PEMBAYARAN PROMOTOR\n\n"+
   "UID Promotor: "+promotorUid+"\n"+
   "Jumlah: Rp"+Number(reward).toLocaleString("id-ID")+
@@ -136,10 +169,10 @@ async function bayarPromotor(taskId,promotorUid,reward){
    method:"POST",
    body:JSON.stringify({taskId,konfirmasi:true})
   });
-  alert("Pembayaran promotor berhasil dicatat.");
+  $("pesan").textContent="Pembayaran promotor berhasil dicatat.";
   await muatTugas();
  }catch(error){
-  alert("Pembayaran gagal: "+error.message);
+  $("pesan").textContent="Pembayaran gagal: "+error.message;
  }
 }
 

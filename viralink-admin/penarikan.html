@@ -79,6 +79,40 @@ function teks(tag,isi){
  return el;
 }
 
+function tanyaHalaman(teksPesan,mintaAlasan=false){
+ return new Promise(resolve=>{
+  const latar=document.createElement("div");
+  latar.style.cssText="position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;padding:20px;z-index:9999";
+  const kotak=document.createElement("div");
+  kotak.style.cssText="background:white;padding:22px;border-radius:14px;width:100%;max-width:420px";
+  const judul=document.createElement("p");
+  judul.style.whiteSpace="pre-line";
+  judul.textContent=teksPesan;
+  kotak.appendChild(judul);
+  let input=null;
+  if(mintaAlasan){
+   input=document.createElement("textarea");
+   input.placeholder="Masukkan alasan...";
+   input.style.cssText="width:100%;min-height:90px;padding:10px;border:1px solid #ccd2e5;border-radius:8px";
+   kotak.appendChild(input);
+  }
+  const batal=document.createElement("button");
+  batal.textContent="Batal";
+  batal.style.background="#777";
+  batal.onclick=()=>{latar.remove();resolve(null);};
+  const lanjut=document.createElement("button");
+  lanjut.textContent=mintaAlasan?"Kirim":"Ya, Lanjutkan";
+  lanjut.onclick=()=>{
+   latar.remove();
+   resolve(input?input.value.trim():true);
+  };
+  kotak.append(batal,lanjut);
+  latar.appendChild(kotak);
+  document.body.appendChild(latar);
+  if(input)input.focus();
+ });
+}
+
 async function muatPengaturanBiaya(){
  const data=await panggil("/admin/withdrawal-settings");
  $("biayaTransfer").value=String(data.transfer_fee);
@@ -102,13 +136,13 @@ async function simpanPengaturanBiaya(){
 }
 
 async function prosesPenolakan(id){
- const alasan=prompt("Masukkan alasan penolakan (minimal 5 karakter):");
+ const alasan=await tanyaHalaman("Masukkan alasan penolakan (minimal 5 karakter):",true);
  if(alasan===null)return;
  if(alasan.trim().length<5){
-  alert("Alasan penolakan minimal 5 karakter.");
+  $("pesan").textContent="Alasan penolakan minimal 5 karakter.";
   return;
  }
- if(!confirm("Yakin menolak permintaan penarikan ini?"))return;
+ if(!await tanyaHalaman("Yakin menolak permintaan penarikan ini?"))return;
 
  try{
   token=await pengguna.getIdToken(true);
@@ -117,15 +151,15 @@ async function prosesPenolakan(id){
    headers:{"Content-Type":"application/json"},
    body:JSON.stringify({requestId:id,alasan:alasan.trim()})
   });
-  alert("Penarikan berhasil ditolak. Saldo promotor dilepaskan kembali.");
+  $("pesan").textContent="Penarikan berhasil ditolak. Saldo promotor dilepaskan kembali.";
   await muatPenarikan();
  }catch(error){
-  alert("Penolakan gagal: "+error.message);
+  $("pesan").textContent="Penolakan gagal: "+error.message;
  }
 }
 
 async function prosesPembayaran(id,nominal,biaya,bersih){
- const yakin=confirm(
+ const yakin=await tanyaHalaman(
   "KONFIRMASI TRANSFER PENARIKAN\n\n"+
   "Nominal kotor: "+rupiah(nominal)+
   "\nBiaya transfer: "+rupiah(biaya)+
@@ -141,10 +175,10 @@ async function prosesPembayaran(id,nominal,biaya,bersih){
    headers:{"Content-Type":"application/json"},
    body:JSON.stringify({requestId:id,konfirmasi:true})
   });
-  alert("Pembayaran berhasil dicatat.");
+  $("pesan").textContent="Pembayaran berhasil dicatat.";
   await muatPenarikan();
  }catch(error){
-  alert("Pencatatan pembayaran gagal: "+error.message);
+  $("pesan").textContent="Pencatatan pembayaran gagal: "+error.message;
  }
 }
 

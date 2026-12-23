@@ -101,14 +101,14 @@ return;
 try{
 const hasil=await getDoc(doc(db,"users",user.uid));
 if(!hasil.exists()){
-alert("Profil tidak ditemukan.");
+
 await signOut(auth);
 location.href="akun.html";
 return;
 }
 const data=hasil.data();
 if(data.role!=="promotor"){
-alert("Halaman ini khusus promotor.");
+
 location.href="akun.html";
 return;
 }
@@ -231,14 +231,21 @@ formTarik.addEventListener("submit", async(event) => {
       throw new Error(hasilTarik.pesan || "Permintaan penarikan gagal");
     }
 
-    alert(
-      "Permintaan penarikan berhasil dikirim.\n\n" +
+    pesanTarik.style.whiteSpace = "pre-line";
+    pesanTarik.style.color = "#18743a";
+    pesanTarik.textContent =
+      "Permintaan penarikan berhasil dikirim.\n" +
       "Nominal kotor: " + rupiah(hasilTarik.amount) + "\n" +
       "Biaya transfer: " + rupiah(hasilTarik.transfer_fee) + "\n" +
-      "Diterima: " + rupiah(hasilTarik.net_amount) + "\n\n" +
-      "Tunggu pemeriksaan admin."
-    );
-    location.reload();
+      "Diterima: " + rupiah(hasilTarik.net_amount) + "\n" +
+      "Tunggu pemeriksaan admin.";
+
+    saldo.saldo_tersedia = Number(saldo.saldo_tersedia || 0) - Number(hasilTarik.amount || 0);
+    document.getElementById("saldoTersedia").textContent = rupiah(saldo.saldo_tersedia);
+    formTarik.reset();
+    await muatRiwayatPenarikan();
+    tombolTarik.disabled = false;
+    tombolTarik.textContent = "Ajukan Tarik Tunai";
   } catch (error) {
     pesanTarik.textContent = error.message;
     tombolTarik.disabled = false;
@@ -248,7 +255,7 @@ formTarik.addEventListener("submit", async(event) => {
 
 await muatRiwayatPenarikan();
 }catch(error){
-alert("Gagal memuat profil: "+error.message);
+document.getElementById("pesanPenarikan").textContent = "Gagal memuat profil: " + error.message;
 }
 });
 

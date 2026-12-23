@@ -1980,3 +1980,5 @@ export default {
     return json({ status: "aktif", pesan: "ViraLink API berjalan" });
   }
 };
+
+// Pemicu deploy ulang Worker ViraLink

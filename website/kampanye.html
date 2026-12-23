@@ -118,6 +118,15 @@ const token=await pengguna.getIdToken();
 const info=await mintaAPI("/campaign/payment-info",token);
 const bagian=document.createElement("div");
 bagian.style.marginTop="14px";
+const notifikasi=document.createElement("p");
+notifikasi.style.cssText="font-size:13px;padding:10px;border-radius:8px;display:none";
+bagian.appendChild(notifikasi);
+const tampilkanNotifikasi=(teks,jenis="error")=>{
+notifikasi.textContent=teks;
+notifikasi.style.display="block";
+notifikasi.style.background=jenis==="sukses"?"#e8f7ed":"#fff0f0";
+notifikasi.style.color=jenis==="sukses"?"#18743a":"#b42318";
+};
 const judul=document.createElement("h4");
 judul.textContent="Instruksi Pembayaran";
 bagian.appendChild(judul);
@@ -187,11 +196,11 @@ tombol.type="button";
 tombol.textContent="Kirim Bukti Pembayaran";
 tombol.addEventListener("click",async()=>{
 if(!file.files[0]){
-alert("Pilih foto bukti transfer terlebih dahulu.");
+tampilkanNotifikasi("Pilih foto bukti transfer terlebih dahulu.");
 return;
 }
 if(file.files[0].size>1300000){
-alert("Ukuran foto maksimal 1,3 MB.");
+tampilkanNotifikasi("Ukuran foto maksimal 1,3 MB.");
 return;
 }
 tombol.disabled=true;
@@ -201,10 +210,10 @@ const data=new FormData();
 data.append("campaignId",k.id);
 data.append("foto",file.files[0]);
 await mintaAPI("/campaign/payment-proof",token,{method:"POST",body:data});
-alert("Bukti pembayaran berhasil dikirim dan menunggu pemeriksaan Admin.");
+tampilkanNotifikasi("Bukti berhasil dikirim. Memuat status pemeriksaan Admin...","sukses");
 await muatKampanyeSaya();
 }catch(error){
-alert("Gagal mengirim bukti: "+error.message);
+tampilkanNotifikasi("Gagal mengirim bukti: "+error.message);
 tombol.disabled=false;
 tombol.textContent="Kirim Bukti Pembayaran";
 }
@@ -317,7 +326,6 @@ return;
 try{
 const profil=await getDoc(doc(db,"users",user.uid));
 if(!profil.exists()||profil.data().role!=="pengiklan"){
-alert("Halaman ini khusus pengiklan.");
 location.href="akun.html";
 return;
 }

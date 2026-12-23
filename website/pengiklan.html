@@ -72,7 +72,12 @@ if(data.role!=="pengiklan" && user.uid!==ADMIN_UID){
 location.href="dashboard.html";
 return;
 }
-document.getElementById("nama").textContent=user.uid===ADMIN_UID?"Akun Admin":data.nama;
+const elemenNama=document.getElementById("nama");
+if(user.uid===ADMIN_UID){
+  elemenNama.innerHTML='Akun Admin <span title="Akun resmi ViraLink" style="display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;margin-left:5px;border-radius:50%;background:#16a34a;color:white;font-size:13px;font-weight:bold;vertical-align:middle">✓</span>';
+}else{
+  elemenNama.textContent=data.nama;
+}
 document.getElementById("email").textContent=user.email;
 }catch(error){
 document.getElementById("pesanHalaman").textContent = "Gagal memuat profil: " + error.message;

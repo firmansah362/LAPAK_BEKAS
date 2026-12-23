@@ -1,0 +1,169 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // PEMERIKSAAN LOGIN
+    function sudahLogin() {
+      return request.auth != null;
+    }
+
+    // PEMERIKSAAN ADMIN
+    function admin() {
+      return sudahLogin()
+        && request.auth.uid == 'R3rzW1x8eATobfL7dczfX1fKP8F2'
+        && exists(
+          /databases/$(database)/documents/admins/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/admins/$(request.auth.uid)
+        ).data.aktif == true;
+    }
+
+    // PEMERIKSAAN PENGIKLAN
+    function pengiklan() {
+      return sudahLogin()
+        && exists(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data.role == 'pengiklan';
+    }
+
+    // PEMERIKSAAN PROMOTOR
+    function promotor() {
+      return sudahLogin()
+        && exists(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data.role == 'promotor';
+    }
+
+    // PROFIL PENGGUNA
+    match /users/{userId} {
+
+      allow create: if sudahLogin()
+        && request.auth.uid == userId
+        && request.resource.data.role in ['promotor', 'pengiklan']
+        && request.resource.data.keys().hasOnly([
+          'nama',
+          'email',
+          'role',
+          'createdAt'
+        ]);
+
+      allow read: if (sudahLogin()
+        && request.auth.uid == userId)
+        || admin();
+
+      allow update: if sudahLogin()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['nama']);
+
+      allow delete: if false;
+    }
+
+    // DAFTAR ADMIN
+    match /admins/{userId} {
+
+      allow get: if sudahLogin()
+        && request.auth.uid == userId;
+
+      allow list, create, update, delete: if false;
+    }
+
+    // KAMPANYE
+    match /campaigns/{campaignId} {
+
+      // PENGIKLAN MEMBUAT KAMPANYE
+      allow create: if (pengiklan() || admin())
+        && request.resource.data.keys().hasAll([
+          'nama',
+          'deskripsi',
+          'anggaran',
+          'rewardPerTugas',
+          'kuota',
+          'biayaLayanan',
+          'totalTagihan',
+          'pengiklanUid',
+          'status',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'nama',
+          'deskripsi',
+          'anggaran',
+          'rewardPerTugas',
+          'kuota',
+          'biayaLayanan',
+          'totalTagihan',
+          'pengiklanUid',
+          'status',
+          'createdAt'
+        ])
+        && request.resource.data.pengiklanUid == request.auth.uid
+        && request.resource.data.nama is string
+        && request.resource.data.nama.size() > 0
+        && request.resource.data.nama.size() <= 100
+        && request.resource.data.deskripsi is string
+        && request.resource.data.deskripsi.size() <= 1000
+        && request.resource.data.anggaran is int
+        && request.resource.data.anggaran >= 10000
+        && request.resource.data.anggaran % 500 == 0
+        && request.resource.data.rewardPerTugas == 500
+        && request.resource.data.kuota is int
+        && request.resource.data.kuota * 500
+          == request.resource.data.anggaran
+        && request.resource.data.biayaLayanan is int
+        && request.resource.data.biayaLayanan * 20
+          == request.resource.data.anggaran
+        && request.resource.data.totalTagihan ==
+          request.resource.data.anggaran
+          + request.resource.data.biayaLayanan
+        && request.resource.data.status == 'menunggu_pemeriksaan'
+        && request.resource.data.createdAt == request.time;
+
+      // ADMIN, PEMILIK, DAN PROMOTOR DAPAT MEMBACA
+      allow read: if admin()
+        || (
+          sudahLogin()
+          && resource.data.pengiklanUid == request.auth.uid
+        )
+        || (
+          promotor()
+          && resource.data.status == 'disetujui'
+          && resource.data.paymentStatus == 'dibayar'
+        );
+
+      // ADMIN MENYETUJUI ATAU MENOLAK KAMPANYE
+      // ADMIN MENGONFIRMASI PEMBAYARAN KAMPANYE
+      allow update: if (
+        admin()
+        && resource.data.status == 'menunggu_pemeriksaan'
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['disetujui', 'ditolak']
+      ) || (
+        admin()
+        && resource.data.status == 'disetujui'
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['paymentStatus'])
+        && request.resource.data.paymentStatus == 'dibayar'
+      );
+
+      // PENGHAPUSAN KAMPANYE DILARANG
+      allow delete: if false;
+    }
+  }
+}
+
+        
+
+
+      
+          

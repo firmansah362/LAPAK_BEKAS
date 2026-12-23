@@ -3,18 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#1769d2">
-<meta name="description" content="Lapak Bekas - Marketplace barang bekas. Jual dan temukan barang bekas dengan mudah.">
-<title>Lapak Bekas - Marketplace Barang Bekas</title>
+<meta name="theme-color" content="#6554e8">
+<meta name="description" content="Viralink menghubungkan pengiklan dengan promotor untuk kampanye promosi digital.">
+<title>Viralink - Hubungkan Promosi, Raih Peluang</title>
 <style>
 :root {
-  --biru:#1769d2;
-  --biru2:#2785f5;
-  --muda:#eaf3ff;
-  --gelap:#172b49;
-  --abu:#64748b;
+  --ungu:#6554e8;
+  --biru:#3985f6;
+  --gelap:#17213d;
+  --abu:#75809a;
+  --latar:#f7f8ff;
 }
 * {box-sizing:border-box}
+html {scroll-behavior:smooth}
 body {
   margin:0;
   font-family:Arial,sans-serif;
@@ -22,238 +23,318 @@ body {
   background:white;
 }
 header {
-  padding:18px 7%;
+  height:76px;
+  padding:0 7%;
   display:flex;
   align-items:center;
   justify-content:space-between;
-  background:white;
+  border-bottom:1px solid #edf0f8;
 }
 .logo {
   display:flex;
   align-items:center;
   gap:10px;
-  font-size:21px;
+  font-size:23px;
   font-weight:bold;
-  color:var(--biru);
+  color:var(--ungu);
 }
 .logo-icon {
-  width:42px;
-  height:42px;
-  object-fit:contain;
+  width:39px;
+  height:39px;
   border-radius:12px;
-  display:block;
+  display:grid;
+  place-items:center;
+  color:white;
+  background:linear-gradient(135deg,var(--ungu),var(--biru));
+}
+nav {
+  display:flex;
+  align-items:center;
+  gap:28px;
 }
 nav a {
   color:var(--gelap);
   text-decoration:none;
-  margin-left:22px;
   font-size:14px;
+}
+nav .masuk {
+  padding:12px 20px;
+  color:white;
+  background:var(--ungu);
+  border-radius:11px;
+  font-weight:bold;
 }
 .hero {
   padding:75px 8%;
-  background:linear-gradient(135deg,#eaf3ff,#f8fbff);
   display:flex;
   align-items:center;
   justify-content:space-between;
   gap:35px;
-  min-height:430px;
+  background:linear-gradient(135deg,#f0efff,#f4f9ff);
+  min-height:490px;
 }
-.hero-content {max-width:570px}
+.hero-content {max-width:590px}
 .tag {
-  color:var(--biru);
+  display:inline-block;
+  color:var(--ungu);
+  background:#e7e4ff;
+  border-radius:30px;
+  padding:9px 14px;
+  font-size:12px;
   font-weight:bold;
-  font-size:13px;
 }
 h1 {
-  font-size:clamp(36px,6vw,58px);
+  font-size:clamp(38px,6vw,60px);
   line-height:1.12;
-  margin:18px 0;
+  margin:22px 0 15px;
 }
 .hero p {
   color:var(--abu);
   font-size:17px;
-  line-height:1.7;
+  line-height:1.8;
 }
-.btn {
+.tombol {
   display:inline-block;
-  padding:15px 24px;
+  padding:15px 23px;
   border-radius:12px;
-  background:var(--biru);
-  color:white;
   text-decoration:none;
   font-weight:bold;
-  margin-top:18px;
+  margin:12px 8px 0 0;
+}
+.utama {
+  color:white;
+  background:linear-gradient(120deg,var(--ungu),var(--biru));
+}
+.kedua {
+  color:var(--ungu);
+  background:white;
+  border:1px solid #e2e3f5;
 }
 .hero-art {
-  width:270px;height:270px;
+  width:290px;
+  height:290px;
   flex-shrink:0;
-  border-radius:50%;
-  display:grid;place-items:center;
-  overflow:hidden;
-  background:linear-gradient(145deg,var(--biru),var(--biru2));
+  border-radius:40px;
+  display:grid;
+  place-items:center;
+  color:white;
+  font-size:100px;
+  background:linear-gradient(145deg,var(--ungu),var(--biru));
+  box-shadow:0 25px 55px #6554e833;
+  transform:rotate(4deg);
 }
-.hero-art img {
-  width:100%;
-  height:100%;
-  object-fit:contain;
-  border-radius:50%;
-}
-section {padding:65px 8%}
-.section-title {
+section {padding:70px 8%}
+.judul {
   text-align:center;
-  font-size:30px;
+  font-size:32px;
   margin:0 0 12px;
 }
-.subtitle {
+.subjudul {
   text-align:center;
   color:var(--abu);
-  margin-bottom:35px;
+  line-height:1.7;
+  margin:0 auto 38px;
+  max-width:600px;
 }
-.features {
+.peran {
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:22px;
+  max-width:900px;
+  margin:auto;
+}
+.kartu {
+  border:1px solid #e9eaf5;
+  border-radius:22px;
+  padding:30px;
+  background:white;
+  box-shadow:0 10px 35px #26345b08;
+}
+.ikon {
+  width:58px;
+  height:58px;
+  display:grid;
+  place-items:center;
+  border-radius:17px;
+  font-size:27px;
+  background:#eeecff;
+}
+.kartu h3 {font-size:22px;margin:20px 0 10px}
+.kartu p {color:var(--abu);line-height:1.7;font-size:14px}
+.kartu a {
+  display:inline-block;
+  margin-top:12px;
+  color:var(--ungu);
+  text-decoration:none;
+  font-weight:bold;
+}
+.cara {background:var(--latar)}
+.langkah {
   display:grid;
   grid-template-columns:repeat(3,1fr);
   gap:20px;
 }
-.feature {
+.langkah-item {
   padding:25px;
-  border:1px solid #e5edf8;
-  border-radius:17px;
+  border-radius:18px;
   background:white;
 }
-.feature-icon {
-  width:48px;height:48px;
-  display:grid;place-items:center;
-  background:var(--muda);
-  color:var(--biru);
-  border-radius:13px;
-  font-size:24px;
+.nomor {
+  color:var(--ungu);
+  font-size:28px;
+  font-weight:bold;
 }
-.feature h3 {margin-bottom:8px}
-.feature p {color:var(--abu);line-height:1.6;font-size:14px}
-.download {
-  background:var(--biru);
-  color:white;
+.langkah-item p {
+  color:var(--abu);
+  font-size:14px;
+  line-height:1.7;
+}
+.ajakan {
   text-align:center;
-  border-radius:22px;
-  padding:45px 20px;
+  color:white;
+  border-radius:25px;
+  padding:48px 22px;
+  background:linear-gradient(120deg,#6554e8,#3985f6);
 }
-.download p {color:#e1edff;line-height:1.6}
-.download .btn {background:white;color:var(--biru)}
+.ajakan p {line-height:1.7;color:#eeedff}
+.ajakan .tombol {background:white;color:var(--ungu)}
 footer {
   padding:30px 8%;
-  background:#f5f8fd;
   text-align:center;
   color:var(--abu);
   font-size:13px;
+  background:#f7f8fc;
 }
 @media(max-width:700px) {
-  nav {display:none}
-  .hero {flex-direction:column;text-align:center;padding:55px 7%}
-  .hero-art {width:190px;height:190px;font-size:80px}
-  .features {grid-template-columns:1fr}
-  section {padding:48px 7%}
+  header {height:65px;padding:0 5%}
+  .logo {font-size:21px}
+  nav {gap:12px}
+  nav a {font-size:12px}
+  nav a:not(.masuk) {display:none}
+  nav .masuk {padding:10px 14px}
+  .hero {
+    padding:55px 7%;
+    flex-direction:column;
+    text-align:center;
+  }
+  .hero-art {
+    width:190px;
+    height:190px;
+    font-size:70px;
+    border-radius:30px;
+  }
+  .hero p {font-size:15px}
+  section {padding:52px 6%}
+  .judul {font-size:27px}
+  .peran,.langkah {grid-template-columns:1fr}
+  .kartu {padding:25px}
 }
 </style>
-  <link rel="icon" type="image/png" href="logo.png">
 </head>
 <body>
 
 <header>
   <div class="logo">
-    <img src="logo.png" alt="Logo Lapak Bekas" class="logo-icon">
-    Lapak Bekas
+    <div class="logo-icon">V</div>
+    Viralink
   </div>
   <nav>
-    <a href="#fitur">Fitur</a>
     <a href="#tentang">Tentang</a>
-    <a href="#download">Download</a>
+    <a href="#cara">Cara Kerja</a>
+    <a href="#peran">Peluang</a>
+    <a class="masuk" href="#peran">Mulai</a>
   </nav>
 </header>
 
 <main>
-  <div class="hero">
+  <div class="hero" id="tentang">
     <div class="hero-content">
-      <div class="tag">MARKETPLACE BARANG BEKAS</div>
-      <h1>Barang Bekas, Kesempatan Baru.</h1>
+      <span class="tag">PLATFORM PROMOSI DIGITAL</span>
+      <h1>Hubungkan Promosi, Raih Peluang.</h1>
       <p>
-        Jual barang yang tidak terpakai dan temukan barang
-        menarik dengan mudah melalui Lapak Bekas.
-        Lebih praktis, lebih hemat, dan lebih bermanfaat.
+        Viralink mempertemukan pengiklan yang ingin mempromosikan
+        bisnisnya dengan orang-orang yang ingin mendapatkan
+        penghasilan melalui tugas promosi digital.
       </p>
-      <a class="btn" href="#download">Kenali Aplikasi</a>
+      <a class="tombol utama" href="#peran">Mulai Bergabung</a>
+      <a class="tombol kedua" href="#cara">Pelajari Cara Kerja</a>
     </div>
-    <div class="hero-art"><img src="logo.png" alt="Logo Lapak Bekas"></div>
+    <div class="hero-art">🔗</div>
   </div>
 
-  <section id="tentang">
-    <h2 class="section-title">Tentang Lapak Bekas</h2>
-    <p class="subtitle">
-      Tempat bertemunya penjual dan pembeli barang bekas.
+  <section id="peran">
+    <h2 class="judul">Pilih Peranmu</h2>
+    <p class="subjudul">
+      Ada peluang untuk kamu yang ingin mempromosikan
+      atau mengembangkan bisnis.
     </p>
-    <p style="text-align:center;max-width:700px;margin:auto;line-height:1.8;color:#64748b">
-      Lapak Bekas hadir untuk membantu masyarakat menjual,
-      membeli, dan menemukan barang bekas yang masih memiliki
-      nilai guna. Jadikan barang tidak terpakai lebih bermanfaat.
-    </p>
-  </section>
 
-  <section id="fitur" style="background:#f8fbff">
-    <h2 class="section-title">Fitur Lapak Bekas</h2>
-    <p class="subtitle">Dirancang untuk memudahkan aktivitas jual beli.</p>
+    <div class="peran">
+      <div class="kartu">
+        <div class="ikon">📱</div>
+        <h3>Menjadi Promotor</h3>
+        <p>
+          Temukan tugas promosi yang tersedia, ikuti petunjuk,
+          kirim bukti penyelesaian, dan dapatkan imbalan
+          setelah tugas diperiksa dan disetujui.
+        </p>
+        <a href="#cara">Pelajari lebih lanjut →</a>
+      </div>
 
-    <div class="features">
-      <div class="feature">
-        <div class="feature-icon">🔎</div>
-        <h3>Cari Barang</h3>
-        <p>Temukan barang bekas melalui pencarian dan kategori.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon">📷</div>
-        <h3>Jual Barang</h3>
-        <p>Pasang barang dengan foto dan informasi produk.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon">💬</div>
-        <h3>Chat</h3>
-        <p>Berkomunikasi dengan penjual atau pembeli.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon">❤️</div>
-        <h3>Favorit</h3>
-        <p>Simpan barang yang ingin dilihat kembali.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon">♻️</div>
-        <h3>Lapak Rongsok</h3>
-        <p>Temukan pilihan untuk barang-barang rongsok.</p>
-      </div>
-      <div class="feature">
-        <div class="feature-icon">👤</div>
-        <h3>Profil Pengguna</h3>
-        <p>Kelola akun dan informasi lapak milikmu.</p>
+      <div class="kartu">
+        <div class="ikon">📢</div>
+        <h3>Menjadi Pengiklan</h3>
+        <p>
+          Buat kampanye promosi, tentukan anggaran dan jumlah
+          tugas, lalu pantau perkembangan kampanye bisnismu.
+        </p>
+        <a href="#cara">Pelajari lebih lanjut →</a>
       </div>
     </div>
   </section>
 
-  <section id="download">
-    <div class="download">
-      <h2>Mulai Gunakan Lapak Bekas</h2>
+  <section class="cara" id="cara">
+    <h2 class="judul">Bagaimana Cara Kerjanya?</h2>
+    <p class="subjudul">
+      Proses sederhana untuk menghubungkan pengiklan
+      dan promotor.
+    </p>
+
+    <div class="langkah">
+      <div class="langkah-item">
+        <div class="nomor">01</div>
+        <h3>Buat Akun</h3>
+        <p>Daftar dan pilih apakah kamu ingin menjadi promotor atau pengiklan.</p>
+      </div>
+      <div class="langkah-item">
+        <div class="nomor">02</div>
+        <h3>Mulai Aktivitas</h3>
+        <p>Promotor memilih tugas yang tersedia. Pengiklan membuat kampanye.</p>
+      </div>
+      <div class="langkah-item">
+        <div class="nomor">03</div>
+        <h3>Dapatkan Hasil</h3>
+        <p>Bukti tugas diperiksa. Imbalan masuk ke saldo setelah disetujui.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="ajakan">
+      <h2>Siap Bergabung dengan Viralink?</h2>
       <p>
-        Temukan kesempatan baru dari barang bekas.
-        Bergabunglah bersama Lapak Bekas.
+        Bangun peluang promosi digital bersama komunitas
+        pengiklan dan promotor.
       </p>
-      <a class="btn" href="https://github.com/firmansah362/LAPAK_BEKAS/releases/download/lapak-bekas-latest/app-release.apk">
-        Download Aplikasi
-      </a>
-      <p style="font-size:12px">Unduh aplikasi Android Lapak Bekas versi terbaru.</p>
+      <a class="tombol" href="#peran">Jelajahi Viralink</a>
     </div>
   </section>
 </main>
 
 <footer>
-  © 2026 Lapak Bekas. Semua hak dilindungi.
+  © 2026 Viralink. Semua hak dilindungi.
   <br><br>
-  Marketplace barang bekas untuk semua.
+  Hubungkan promosi, raih peluang.
 </footer>
 
 </body>

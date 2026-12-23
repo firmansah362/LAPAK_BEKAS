@@ -1833,6 +1833,48 @@ export default {
       }
     }
 
+    if (url.pathname === "/presence/heartbeat" && request.method === "POST") {
+      try {
+        const auth = await verifikasiPromotor(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database aktivitas belum tersedia"},500);
+
+        await env.DB.prepare(`
+          INSERT INTO promoter_presence (uid, last_seen)
+          VALUES (?, ?)
+          ON CONFLICT(uid) DO UPDATE SET last_seen=excluded.last_seen
+        `).bind(auth.uid, Math.floor(Date.now() / 1000)).run();
+
+        return json({status:"berhasil"});
+      } catch (error) {
+        console.error("Gagal mencatat aktivitas promotor:", error);
+        return json({status:"gagal",pesan:"Aktivitas promotor gagal dicatat"},500);
+      }
+    }
+
+    if (url.pathname === "/admin/promoters-online" && request.method === "GET") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database aktivitas belum tersedia"},500);
+
+        const batasWaktu = Math.floor(Date.now() / 1000) - 120;
+        const hasil = await env.DB.prepare(`
+          SELECT COUNT(*) AS jumlah
+          FROM promoter_presence
+          WHERE last_seen >= ?
+        `).bind(batasWaktu).first();
+
+        return json({
+          status:"berhasil",
+          jumlah_online: hasil?.jumlah || 0
+        });
+      } catch (error) {
+        console.error("Gagal menghitung promotor online:", error);
+        return json({status:"gagal",pesan:"Jumlah promotor online gagal dimuat"},500);
+      }
+    }
+
     if (url.pathname.startsWith("/finance/")) {
       try {
         const auth = await verifikasiAdmin(request, env);

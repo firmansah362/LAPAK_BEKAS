@@ -5,23 +5,59 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tugas Promotor - ViraLink Admin</title>
 <style>
+
 *{box-sizing:border-box}
-body{margin:0;background:#f4f5fb;font-family:Arial;color:#25243a}
-header{background:#5425a8;color:white;padding:20px}
+:root{color-scheme:dark}
+body{margin:0;background:#000;font-family:Arial,sans-serif;color:#f5f1ff}
+header{
+ background:linear-gradient(120deg,#160b2b,#35136b 55%,#6428bd);
+ color:white;padding:25px 18px;border-bottom:1px solid #51218c
+}
+.brand{display:flex;align-items:center;gap:11px}
+.logo{
+ width:42px;height:42px;display:inline-flex;align-items:center;
+ justify-content:center;border-radius:13px;
+ background:linear-gradient(145deg,#a34de8,#6123bd);
+ border:1px solid #c18aff;box-shadow:0 4px 18px #0005;
+ font-size:17px;font-weight:900;letter-spacing:-1px
+}
+header h2{margin:0 0 10px;font-size:23px}
+#email{font-size:13px;color:#ded0ff;overflow-wrap:anywhere}
 main{max-width:900px;margin:20px auto;padding:15px}
-button,select{padding:11px 15px;border:0;border-radius:8px;cursor:pointer}
-button{background:#6035bd;color:white}
-.secondary{background:#e9e3f8;color:#48218c}
-.card{background:white;padding:16px;margin:12px 0;border-radius:12px;box-shadow:0 2px 8px #0000000c}
-small{color:#666;overflow-wrap:anywhere}
-.status{font-weight:bold}
-.bukti{max-width:100%;max-height:500px;display:block;margin-top:12px;border-radius:10px}
-#pesan{margin:15px 0}
+button{
+ padding:11px 15px;border:1px solid #8d50cf;border-radius:9px;
+ cursor:pointer;background:linear-gradient(110deg,#7130c8,#a34de8);
+ color:white;font-weight:bold
+}
+button:disabled{opacity:.55;cursor:not-allowed}
+.secondary{background:#21172e;color:#e5d4ff;border-color:#49345f;margin-right:6px}
+.card{
+ background:linear-gradient(155deg,#17121f,#0c0a11);
+ border:1px solid #332344;padding:18px;margin:13px 0;
+ border-radius:15px;box-shadow:0 8px 24px #0008;overflow-wrap:anywhere
+}
+.card h3{font-size:16px;color:#d3a6ff;overflow-wrap:anywhere}
+.card p{font-size:13px;color:#e2d6ef;line-height:1.7}
+small{color:#bca9d2;overflow-wrap:anywhere;line-height:1.6}
+.status{font-weight:bold;color:#ffd78a}
+.bukti{
+ max-width:100%;max-height:500px;display:block;margin-top:12px;
+ border-radius:10px;border:1px solid #49345f;object-fit:contain
+}
+#pesan{margin:15px 0;color:#d3a6ff;font-size:13px;line-height:1.6}
+.card button{margin:5px 5px 5px 0}
+@media(max-width:480px){
+ header{padding:22px 15px}
+ main{padding:12px}
+ .card{padding:14px}
+ button{padding:11px 13px}
+}
+
 </style>
 </head>
 <body>
 <header>
-<h2>Daftar Tugas Promotor</h2>
+<h2 class="brand"><span class="logo">VL</span><span>Daftar Tugas Promotor</span></h2>
 <div id="email">Memeriksa admin...</div>
 </header>
 <main>

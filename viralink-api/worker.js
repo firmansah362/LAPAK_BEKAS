@@ -180,6 +180,26 @@ export default {
     }
 
 
+    if (url.pathname === "/admin/notifications/count" && request.method === "GET") {
+      try {
+        const auth = await verifikasiAdmin(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database pembayaran belum tersedia"},500);
+
+        const hasil = await env.DB.prepare(
+          "SELECT COUNT(*) AS jumlah FROM campaign_payment_proofs WHERE status='menunggu'"
+        ).first();
+
+        return json({
+          status:"berhasil",
+          jumlah:Number(hasil?.jumlah || 0)
+        });
+      } catch (error) {
+        console.error("Gagal menghitung notifikasi Admin:",error);
+        return json({status:"gagal",pesan:"Notifikasi gagal dimuat"},500);
+      }
+    }
+
     if (url.pathname === "/admin/campaign-payment-settings" && request.method === "POST") {
       try {
         const auth = await verifikasiAdmin(request, env);

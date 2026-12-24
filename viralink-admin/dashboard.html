@@ -5,36 +5,143 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dashboard - ViraLink Admin</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#f3f4fb;font-family:Arial;color:#202443}
-header{background:linear-gradient(120deg,#242044,#6554e8);color:white;padding:25px 20px}
-header h2{margin:0 0 7px}
-header p{margin:0;color:#ddd8ff;font-size:13px}
-.header-atas{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.online-promotor{font-size:13px;background:#ffffff20;padding:9px 12px;border-radius:20px;white-space:nowrap}
-.online-promotor .titik{display:inline-block;width:8px;height:8px;background:#42e58b;border-radius:50%;margin-right:6px}
 
-main{max-width:900px;margin:auto;padding:18px}
-.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-.card{background:white;padding:18px;border-radius:15px;box-shadow:0 4px 16px #00000008;margin-bottom:14px}
-.label{font-size:12px;color:#858ba2}
-.number{font-size:27px;font-weight:bold;margin-top:9px}
+*{box-sizing:border-box}
+:root{color-scheme:dark}
+body{
+ margin:0;
+ background:#000;
+ color:#f5f1ff;
+ font-family:Arial,sans-serif;
+}
+header{
+ background:linear-gradient(120deg,#160b2b,#35136b 55%,#6428bd);
+ color:white;
+ padding:27px 20px;
+ border-bottom:1px solid #51218c;
+}
+.header-atas{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:14px;
+ flex-wrap:wrap;
+}
+header h2{
+ margin:0 0 9px;
+ font-size:25px;
+ font-weight:800;
+}
+header p{margin:0;color:#ded0ff;font-size:13px;line-height:1.5}
+.brand{display:flex;align-items:center;gap:11px}
+.logo{
+ width:42px;
+ height:42px;
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ border-radius:13px;
+ background:linear-gradient(145deg,#a34de8,#6123bd);
+ border:1px solid #c18aff;
+ box-shadow:0 4px 18px #0005;
+ font-size:17px;
+ font-weight:900;
+ letter-spacing:-1px;
+}
+.online-promotor{
+ font-size:13px;
+ background:#ffffff18;
+ border:1px solid #ffffff25;
+ padding:10px 13px;
+ border-radius:20px;
+ white-space:nowrap;
+ color:#eee4ff;
+}
+.online-promotor .titik{
+ display:inline-block;
+ width:8px;
+ height:8px;
+ background:#42e58b;
+ border-radius:50%;
+ margin-right:6px;
+ box-shadow:0 0 9px #42e58b;
+}
+main{max-width:900px;margin:auto;padding:20px 16px}
+.cards{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:12px;
+}
+.card{
+ min-width:0;
+ background:linear-gradient(155deg,#17121f,#0c0a11);
+ border:1px solid #332344;
+ padding:19px;
+ border-radius:17px;
+ box-shadow:0 10px 28px #0008;
+ margin-bottom:14px;
+}
+.label{font-size:12px;color:#b9a9ce;line-height:1.5}
+#email{
+ display:block;
+ margin-top:6px;
+ color:#fff;
+ font-size:16px;
+ overflow-wrap:anywhere;
+}
+.number{
+ font-size:29px;
+ font-weight:800;
+ margin-top:10px;
+ color:#d3a6ff;
+ overflow-wrap:anywhere;
+}
 h3{font-size:17px}
-.campaign{border-top:1px solid #eee;padding:15px 0}
-.campaign:first-child{border-top:0}
-.status{display:inline-block;padding:6px 9px;border-radius:20px;background:#fff3d8;color:#946200;font-size:11px}
-.info{font-size:13px;color:#737991;line-height:1.7}
-button{border:0;border-radius:10px;padding:11px 16px;background:#6554e8;color:white;font-weight:bold}
-#pesan{font-size:13px;color:#777;line-height:1.6}
-footer{text-align:center;padding:25px;color:#9298aa;font-size:12px}
-@media(min-width:600px){.cards{grid-template-columns:repeat(3,1fr)}}
+.cards .card[onclick]{cursor:pointer;transition:border-color .2s,transform .2s}
+.cards .card[onclick]:active{transform:scale(.98)}
+.cards .card[onclick]:hover{border-color:#9253d1}
+.info{font-size:13px;color:#c3b5d5;line-height:1.7;margin-top:8px}
+button{
+ border:1px solid #8d50cf;
+ border-radius:11px;
+ padding:13px 16px;
+ background:linear-gradient(110deg,#7130c8,#a34de8);
+ color:white;
+ font-weight:bold;
+ font-size:13px;
+ margin:4px 5px 4px 0;
+ cursor:pointer;
+}
+button:hover{filter:brightness(1.13)}
+button:active{transform:scale(.98)}
+#keluar{
+ background:#21172e;
+ border-color:#49345f;
+ color:#e5d4ff;
+}
+#pesan{font-size:13px;color:#c7b9dc;line-height:1.6}
+footer{text-align:center;padding:28px 15px;color:#81758f;font-size:12px}
+@media(min-width:600px){
+ .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .card{padding:21px}
+}
+@media(max-width:390px){
+ header{padding:23px 16px}
+ header h2{font-size:21px}
+ main{padding:15px 11px}
+ .card{padding:15px}
+ .number{font-size:25px}
+ .online-promotor{font-size:12px}
+ button{width:100%;margin:5px 0}
+}
+
 </style>
 </head>
 <body>
 <header>
 <div class="header-atas">
 <div>
-<h2>ViraLink Admin</h2>
+<h2 class="brand"><span class="logo">VL</span><span>ViraLink Admin</span></h2>
 <p>Panel kontrol dan pengelolaan platform</p>
 </div>
 <div class="online-promotor">

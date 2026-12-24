@@ -1390,7 +1390,7 @@ export default {
           }, 400);
         }
 
-        const biayaLayanan = anggaran / 20;
+        const biayaLayanan = anggaran / 10;
 
         return json({
           status: "berhasil",
@@ -1819,7 +1819,7 @@ export default {
           !Number.isSafeInteger(Number(anggaran)) ||
           !Number.isSafeInteger(Number(biayaLayanan)) ||
           Number(anggaran) < 10000 ||
-          Number(biayaLayanan) !== Number(anggaran) * 0.05
+          Number(biayaLayanan) !== Number(anggaran) * 0.10
         ) {
           return json({ status: "gagal", pesan: "Nominal kampanye tidak valid" }, 400);
         }

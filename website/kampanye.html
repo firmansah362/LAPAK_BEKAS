@@ -163,7 +163,7 @@ button:hover{filter:brightness(1.15)}
 <strong id="nilaiAnggaran">Rp0</strong>
 </div>
 <div class="baris">
-<span>Biaya layanan (5%)</span>
+<span>Biaya layanan (10%)</span>
 <strong id="biaya">Rp0</strong>
 </div>
 <hr>
@@ -422,7 +422,7 @@ function hitung(){
 const anggaran=Number(anggaranInput.value)||0;
 const valid=Number.isSafeInteger(anggaran)&&anggaran>=10000&&anggaran%500===0;
 const kuota=valid?anggaran/500:0;
-const biaya=valid?anggaran*0.05:0;
+const biaya=valid?anggaran*0.10:0;
 const total=anggaran+biaya;
 
 document.getElementById("kuota").textContent=kuota.toLocaleString("id-ID")+" tugas";

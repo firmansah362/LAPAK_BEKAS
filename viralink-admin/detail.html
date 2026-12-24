@@ -6,17 +6,25 @@
 <title>Detail Kampanye - ViraLink Admin</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f3f4fb;font-family:Arial;color:#202443}
-header{background:linear-gradient(120deg,#242044,#6554e8);color:white;padding:24px 20px}
+body{margin:0;background:#090910;font-family:Arial,sans-serif;color:#f5f3ff}
+header{background:linear-gradient(120deg,#100d1c,#32145e,#7138d4);color:white;padding:26px 20px;border-bottom:1px solid #57309a}
+header h2{margin:0 0 8px;font-size:24px}
+header p{margin:0;color:#d8c8ff}
 main{max-width:750px;margin:auto;padding:18px}
-.card{background:white;padding:20px;border-radius:16px;margin-bottom:15px;box-shadow:0 4px 16px #00000008}
+.card{background:linear-gradient(145deg,#171421,#100e18);border:1px solid #302344;padding:20px;border-radius:16px;margin-bottom:15px;box-shadow:0 8px 28px #0005}
 h2{margin-top:0}
-.label{font-size:12px;color:#858ba2;margin-bottom:5px}
-.value{font-size:15px;font-weight:bold;overflow-wrap:anywhere}
-.field{padding:13px 0;border-bottom:1px solid #eee}
+h3{color:#d7baff}
+.label{font-size:12px;color:#ad9bc9;margin-bottom:6px}
+.value{font-size:15px;font-weight:bold;overflow-wrap:anywhere;color:#fff}
+.field{padding:14px 0;border-bottom:1px solid #30263e}
 .field:last-child{border:0}
-button{border:0;border-radius:10px;padding:13px 17px;background:#6554e8;color:white;font-weight:bold}
-#pesan{font-size:13px;color:#777;line-height:1.6}
+button{border:1px solid #8754d8;border-radius:10px;padding:13px 17px;background:linear-gradient(120deg,#7138d4,#49208e);color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}
+button:hover:not(:disabled){filter:brightness(1.15)}
+#pesan{font-size:13px;color:#c1afd9;line-height:1.6}
+textarea{background:#171421!important;color:white!important;border:1px solid #65419a!important}
+img{border-color:#65419a!important}
+@media(max-width:480px){main{padding:14px}.card{padding:16px}header{padding:22px 17px}}
 </style>
 </head>
 <body>
@@ -48,9 +56,9 @@ function rupiah(nilai){
 function tanyaHalaman(teks, mintaAlasan=false){
  return new Promise(resolve=>{
   const latar=document.createElement("div");
-  latar.style.cssText="position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;padding:20px;z-index:9999";
+  latar.style.cssText="position:fixed;inset:0;background:#000c;display:flex;align-items:center;justify-content:center;padding:20px;z-index:9999";
   const kotak=document.createElement("div");
-  kotak.style.cssText="background:white;padding:22px;border-radius:14px;width:100%;max-width:420px";
+  kotak.style.cssText="background:#171421;color:#f5f3ff;border:1px solid #65419a;padding:22px;border-radius:14px;width:100%;max-width:420px;box-shadow:0 15px 45px #0009";
   const judul=document.createElement("p");
   judul.textContent=teks;
   kotak.appendChild(judul);

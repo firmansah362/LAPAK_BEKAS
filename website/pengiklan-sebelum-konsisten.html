@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard Pengiklan - ViraLink</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark}
+body{margin:0;background:#080610;color:#f8f4ff;font-family:Arial,sans-serif;padding-bottom:100px}
+header{padding:17px 24px;background:linear-gradient(110deg,#10091c,#170b29);border-bottom:1px solid #392052;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:12px;font-size:25px;font-weight:bold;letter-spacing:-.5px}
+.logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#d02cff,#7022d6);display:grid;place-items:center;font-size:21px;box-shadow:0 4px 22px #852ee866}
+.profile{width:38px;height:38px;border-radius:50%;background:#302044;border:1px solid #8850b7;display:grid;place-items:center;color:#dcb8ff;font-weight:bold}
+main{max-width:1200px;margin:auto;padding:24px 28px}
+.welcome{background:linear-gradient(110deg,#30065d,#7116c6 70%,#9700ed);border:1px solid #8b36d3;border-radius:25px;padding:28px 30px;margin-bottom:24px;position:relative;overflow:hidden;min-height:180px;box-shadow:inset 0 0 35px #a52bff22}
+.welcome:after{content:"📣";position:absolute;right:35px;bottom:16px;font-size:105px;opacity:.95;transform:rotate(-12deg)}
+.welcome .eyebrow{font-size:14px;color:#e0c5ff;letter-spacing:1px;text-transform:uppercase}
+.welcome h1{font-size:34px;line-height:1.3;margin:12px 0 7px;max-width:75%}
+.welcome p{font-size:18px;color:#e2d0f5;margin:0;max-width:72%;line-height:1.5}
+.profile-card{background:#171321;border:1px solid #352747;border-radius:20px;padding:17px 22px;margin-bottom:24px;display:flex;align-items:center;gap:16px}
+.avatar{width:62px;height:62px;border-radius:50%;background:linear-gradient(135deg,#a44be8,#5723a0);display:grid;place-items:center;font-weight:bold;font-size:24px}
+.profile-info{min-width:0;flex:1}
+.profile-info strong{display:block;font-size:20px;margin-bottom:6px}
+.profile-info small{color:#a99ab9;font-size:15px;overflow-wrap:anywhere}
+.verified{font-size:14px;color:#caa4ff;margin-top:7px}
+.section-title{display:flex;align-items:center;justify-content:space-between;margin:25px 2px 15px}
+.section-title h2{font-size:23px;margin:0}
+.section-title span{font-size:11px;color:#a88ac5}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.stat{background:linear-gradient(145deg,#191323,#130e1d);border:1px solid #39294d;border-radius:19px;padding:18px 15px;min-width:0;text-align:center;min-height:150px}
+.stat-icon{font-size:29px;margin-bottom:10px}
+.stat-label{font-size:15px;color:#c0b3cc;line-height:1.4}
+.stat-value{font-size:27px;font-weight:bold;color:#d5a6ff;margin-top:7px;overflow-wrap:anywhere}
+.stat-note{font-size:12px;color:#8e819e;margin-top:5px}
+.create{width:100%;border:0;border-radius:20px;padding:19px;background:linear-gradient(110deg,#a000ef,#6b16d1);color:white;font-weight:bold;font-size:23px;box-shadow:0 7px 22px #7029ae55;cursor:pointer;margin:5px 0 8px}
+.create span{font-size:20px;vertical-align:-2px;margin-right:7px}
+.campaign{background:linear-gradient(110deg,#171020,#120d1c);border:1px solid #39294d;border-radius:20px;padding:20px;margin-bottom:15px}
+.campaign-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.campaign h3{font-size:20px;margin:0 0 7px}
+.campaign p{font-size:15px;color:#a99db7;margin:0;line-height:1.5}
+.status{font-size:10px;border-radius:20px;padding:6px 9px;background:#193a2b;color:#83e5aa;white-space:nowrap}
+.status.wait{background:#453319;color:#ffd18a}
+.campaign-data{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;border-top:1px solid #33263f;margin-top:15px;padding-top:14px}
+.campaign-data small{display:block;color:#9e91ad;font-size:13px}
+.campaign-data strong{display:block;color:#d3a6ff;font-size:17px;margin-top:5px}
+.demo-note{font-size:11px;color:#93859f;text-align:center;margin:14px 0 8px}
+.notice{display:none;background:#281b38;border:1px solid #69458a;border-radius:12px;padding:12px;color:#dfc5f7;font-size:12px;line-height:1.5;margin:12px 0}
+#pesanHalaman{font-size:12px;color:#ffb5b5;overflow-wrap:anywhere}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#100b18;border-top:2px solid #39284b;display:flex;justify-content:space-around;padding:12px 5px calc(12px + env(safe-area-inset-bottom));z-index:5}
+.bottom-nav a,.bottom-nav button{flex:1;text-align:center;text-decoration:none;color:#b3a2c4;font-size:14px;background:none;border:0;padding:7px 2px;cursor:pointer}
+.bottom-nav .active{color:#d5a2ff}
+.nav-icon{display:block;font-size:25px;margin-bottom:5px}
+button:focus-visible,a:focus-visible{outline:2px solid #d7aaff;outline-offset:3px}
+@media(max-width:600px){header{padding:14px 16px}.brand{font-size:22px}.logo{width:46px;height:46px}main{padding:18px 16px}.welcome{padding:22px 20px;min-height:165px}.welcome h1{font-size:25px;max-width:78%}.welcome p{font-size:14px;max-width:75%}.welcome:after{font-size:72px;right:10px;bottom:15px}.section-title h2{font-size:19px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat{min-height:135px;padding:15px 12px}.stat-value{font-size:23px}.campaign-data{grid-template-columns:repeat(2,minmax(0,1fr))}.campaign h3{font-size:17px}.campaign p{font-size:13px}.create{font-size:18px}.bottom-nav a,.bottom-nav button{font-size:11px}.nav-icon{font-size:21px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">VL</div>ViraLink</div>
+  <div class="profile" id="inisial">P</div>
+</header>
+
+<main>
+  <section class="welcome">
+    <div class="eyebrow">Advertiser dashboard</div>
+    <h1>Promosikan Bisnismu!</h1>
+    <p>Jangkau lebih banyak orang bersama jaringan promotor ViraLink.</p>
+  </section>
+
+  <section class="profile-card">
+    <div class="avatar">👤</div>
+    <div class="profile-info">
+      <strong id="nama">Memuat profil...</strong>
+      <small id="email"></small>
+      <div class="verified" id="labelPeran">✦ Akun Pengiklan ViraLink</div>
+    </div>
+  </section>
+  <p id="pesanHalaman" aria-live="polite"></p>
+
+  <div class="section-title"><h2>Ringkasan Kampanye</h2><span>SIMULASI</span></div>
+  <section class="stats">
+    <div class="stat">
+      <div class="stat-icon">📢</div>
+      <div class="stat-label">Total Kampanye</div>
+      <div class="stat-value">3</div>
+      <div class="stat-note">Contoh data</div>
+    </div>
+    <div class="stat">
+      <div class="stat-icon">💰</div>
+      <div class="stat-label">Total Anggaran</div>
+      <div class="stat-value">Rp250.000</div>
+      <div class="stat-note">Contoh anggaran</div>
+    </div>
+    <div class="stat">
+      <div class="stat-icon">👆</div>
+      <div class="stat-label">Klik Valid</div>
+      <div class="stat-value">1.250</div>
+      <div class="stat-note">Contoh statistik</div>
+    </div>
+    <div class="stat">
+      <div class="stat-icon">✓</div>
+      <div class="stat-label">Tugas Selesai</div>
+      <div class="stat-value">320</div>
+      <div class="stat-note">Contoh statistik</div>
+    </div>
+  </section>
+
+  <div class="section-title"><h2>Kampanye Saya</h2><span>LIHAT SEMUA →</span></div>
+  <button class="create" onclick="location.href='kampanye.html'"><span>＋</span> Buat Kampanye Baru</button>
+
+
+  <section class="campaign">
+    <div class="campaign-top">
+      <div><h3>Promosi Produk UMKM</h3><p>Kampanye promosi produk</p></div>
+      <span class="status">Aktif</span>
+    </div>
+    <div class="campaign-data">
+      <div><small>Anggaran contoh</small><strong>Rp100.000</strong></div>
+      <div><small>Klik valid contoh</small><strong>750</strong></div>
+      <div><small>Tugas selesai</small><strong>150</strong></div>
+      <div><small>Imbalan per tugas</small><strong>Rp500</strong></div>
+    </div>
+  </section>
+
+  <section class="campaign">
+    <div class="campaign-top">
+      <div><h3>Pengenalan Toko Online</h3><p>Kampanye pengenalan toko</p></div>
+      <span class="status wait">Menunggu</span>
+    </div>
+    <div class="campaign-data">
+      <div><small>Anggaran contoh</small><strong>Rp100.000</strong></div>
+      <div><small>Klik valid contoh</small><strong>500</strong></div>
+      <div><small>Tugas selesai</small><strong>100</strong></div>
+      <div><small>Imbalan per tugas</small><strong>Rp500</strong></div>
+    </div>
+  </section>
+
+  <div class="notice" id="menuNotice"></div>
+  <p class="demo-note">Tampilan simulasi — angka bukan data keuangan atau transaksi sebenarnya.</p>
+  <button class="create" id="keluar" style="background:#30213f;box-shadow:none">Keluar dari Akun</button>
+</main>
+
+<nav class="bottom-nav">
+  <a class="active" href="pengiklan.html"><span class="nav-icon">⌂</span>Beranda</a>
+  <a href="kampanye.html"><span class="nav-icon">▤</span>Kampanye</a>
+
+
+</nav>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const ADMIN_UID="R3rzW1x8eATobfL7dczfX1fKP8F2";
+
+window.menuInfo=(nama)=>{
+ const box=document.getElementById("menuNotice");
+ box.textContent="Menu "+nama+" belum tersedia. Ini masih tampilan simulasi.";
+ box.style.display="block";
+ box.scrollIntoView({behavior:"smooth",block:"nearest"});
+};
+
+onAuthStateChanged(auth,async(user)=>{
+ if(!user){location.href="akun.html";return}
+ try{
+  const hasil=await getDoc(doc(db,"users",user.uid));
+  if(!hasil.exists()){await signOut(auth);location.href="akun.html";return}
+  const data=hasil.data();
+  if(data.role!=="pengiklan" && user.uid!==ADMIN_UID){location.href="dashboard.html";return}
+  const nama=user.uid===ADMIN_UID?"Akun Admin":(data.nama||"Pengiklan ViraLink");
+  document.getElementById("labelPeran").textContent=user.uid===ADMIN_UID?"✦ Administrator ViraLink":"✦ Akun Pengiklan ViraLink";
+  document.getElementById("nama").textContent=nama;
+  document.getElementById("email").textContent=user.email||"";
+  document.getElementById("inisial").textContent=(nama.trim()[0]||"P").toUpperCase();
+ }catch(error){
+  document.getElementById("pesanHalaman").textContent="Gagal memuat profil: "+error.message;
+ }
+});
+
+document.getElementById("keluar").onclick=async()=>{
+ await signOut(auth);
+ location.href="akun.html";
+};
+</script>
+</body>
+</html>

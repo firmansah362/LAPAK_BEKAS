@@ -184,15 +184,68 @@ export default {
       try {
         const auth = await verifikasiAdmin(request, env);
         if (!auth.ok) return json(auth, auth.status);
-        if (!env.DB) return json({status:"gagal",pesan:"Database pembayaran belum tersedia"},500);
+        if (!env.DB) {
+          return json({status:"gagal",pesan:"Database notifikasi belum tersedia"},500);
+        }
 
-        const hasil = await env.DB.prepare(
-          "SELECT COUNT(*) AS jumlah FROM campaign_payment_proofs WHERE status='menunggu'"
-        ).first();
+        const [pembayaran, penarikan, tugas, kampanye] = await Promise.all([
+          env.DB.prepare(
+            "SELECT COUNT(*) AS jumlah FROM campaign_payment_proofs WHERE status='menunggu'"
+          ).first(),
+
+          env.DB.prepare(
+            "SELECT COUNT(*) AS jumlah FROM withdrawal_requests WHERE status='menunggu'"
+          ).first(),
+
+          env.DB.prepare(`
+            SELECT COUNT(*) AS jumlah
+            FROM campaign_tasks t
+            WHERE t.status='dikirim'
+              AND EXISTS (
+                SELECT 1 FROM task_proofs p WHERE p.task_id=t.id
+              )
+          `).first(),
+
+          fetch(
+            `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents:runQuery`,
+            {
+              method:"POST",
+              headers:{
+                Authorization:`Bearer ${auth.token}`,
+                "Content-Type":"application/json"
+              },
+              body:JSON.stringify({
+                structuredQuery:{
+                  from:[{collectionId:"campaigns"}],
+                  where:{
+                    fieldFilter:{
+                      field:{fieldPath:"status"},
+                      op:"EQUAL",
+                      value:{stringValue:"menunggu_pemeriksaan"}
+                    }
+                  }
+                }
+              })
+            }
+          )
+        ]);
+
+        if (!kampanye.ok) {
+          throw new Error("Gagal membaca kampanye dari Firestore");
+        }
+
+        const hasilKampanye = await kampanye.json();
+        const jumlah = {
+          pembayaran:Number(pembayaran?.jumlah || 0),
+          penarikan:Number(penarikan?.jumlah || 0),
+          tugas:Number(tugas?.jumlah || 0),
+          kampanye:hasilKampanye.filter(item => item.document).length
+        };
 
         return json({
           status:"berhasil",
-          jumlah:Number(hasil?.jumlah || 0)
+          jumlah,
+          total:Object.values(jumlah).reduce((a,b)=>a+b,0)
         });
       } catch (error) {
         console.error("Gagal menghitung notifikasi Admin:",error);

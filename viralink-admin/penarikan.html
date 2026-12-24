@@ -5,23 +5,64 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Penarikan Promotor - ViraLink Admin</title>
 <style>
+
 *{box-sizing:border-box}
-body{margin:0;background:#f4f5fb;font-family:Arial;color:#25243a}
-header{background:#5425a8;color:white;padding:20px}
+:root{color-scheme:dark}
+body{margin:0;background:#000;font-family:Arial,sans-serif;color:#f5f1ff}
+header{
+ background:linear-gradient(120deg,#160b2b,#35136b 55%,#6428bd);
+ color:white;padding:25px 18px;border-bottom:1px solid #51218c
+}
+.brand{display:flex;align-items:center;gap:11px}
+.logo{
+ width:42px;height:42px;display:inline-flex;align-items:center;
+ justify-content:center;border-radius:13px;
+ background:linear-gradient(145deg,#a34de8,#6123bd);
+ border:1px solid #c18aff;box-shadow:0 4px 18px #0005;
+ font-size:17px;font-weight:900;letter-spacing:-1px
+}
+header h2{margin:0 0 9px;font-size:23px}
+#email{font-size:13px;color:#ded0ff;overflow-wrap:anywhere}
 main{max-width:900px;margin:20px auto;padding:15px}
-button{padding:11px 15px;border:0;border-radius:8px;cursor:pointer;background:#6035bd;color:white;margin:4px 4px 4px 0}
-.secondary{background:#e9e3f8;color:#48218c}
-.bayar{background:#16834a}
-.tolak{background:#c0392b}
-.card{background:white;padding:16px;margin:12px 0;border-radius:12px;box-shadow:0 2px 8px #0000000c}
-.info{font-size:13px;line-height:1.8;overflow-wrap:anywhere}
-.status{font-weight:bold}
-#pesan{margin:15px 0}
+button{
+ padding:11px 15px;border:1px solid #8d50cf;border-radius:9px;
+ cursor:pointer;background:linear-gradient(110deg,#7130c8,#a34de8);
+ color:white;font-weight:bold;margin:4px 4px 4px 0
+}
+button:disabled{opacity:.55;cursor:not-allowed}
+.secondary{background:#21172e;color:#e5d4ff;border-color:#49345f}
+.bayar{background:linear-gradient(110deg,#12643c,#1d9b5d);border-color:#36b978}
+.tolak{background:linear-gradient(110deg,#8d263c,#c94359);border-color:#e36b7d}
+.card{
+ background:linear-gradient(155deg,#17121f,#0c0a11);
+ border:1px solid #332344;padding:18px;margin:12px 0;
+ border-radius:15px;box-shadow:0 8px 24px #0008;overflow-wrap:anywhere
+}
+.card h3{font-size:17px;color:#d3a6ff;margin-top:0}
+.info{font-size:13px;line-height:1.9;color:#e2d6ef;overflow-wrap:anywhere}
+.status{font-weight:bold;color:#ffd78a}
+#pesan,#pesanBiaya{margin:15px 0;font-size:13px;line-height:1.7;color:#d3a6ff;overflow-wrap:anywhere}
+label{font-size:13px;font-weight:bold;color:#e5d4ff}
+input,textarea{
+ padding:12px;border:1px solid #49345f;border-radius:9px;
+ background:#100c17;color:#fff;outline:none;font-size:14px
+}
+input:focus,textarea:focus{border-color:#a34de8;box-shadow:0 0 0 2px #8d50cf33}
+input::placeholder,textarea::placeholder{color:#81738f}
+.card p{line-height:1.7}
+.card button{margin-top:8px}
+@media(max-width:480px){
+ header{padding:22px 15px}
+ main{padding:12px}
+ .card{padding:14px}
+ button{padding:11px 12px}
+}
+
 </style>
 </head>
 <body>
 <header>
-<h2>Penarikan Promotor</h2>
+<h2 class="brand"><span class="logo">VL</span><span>Penarikan Promotor</span></h2>
 <div id="email">Memeriksa Admin...</div>
 </header>
 <main>
@@ -82,7 +123,7 @@ function tanyaHalaman(teksPesan,mintaAlasan=false){
   const latar=document.createElement("div");
   latar.style.cssText="position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;padding:20px;z-index:9999";
   const kotak=document.createElement("div");
-  kotak.style.cssText="background:white;padding:22px;border-radius:14px;width:100%;max-width:420px";
+  kotak.style.cssText="background:#17121f;color:#f5f1ff;border:1px solid #49345f;padding:22px;border-radius:14px;width:100%;max-width:420px";
   const judul=document.createElement("p");
   judul.style.whiteSpace="pre-line";
   judul.textContent=teksPesan;
@@ -91,7 +132,7 @@ function tanyaHalaman(teksPesan,mintaAlasan=false){
   if(mintaAlasan){
    input=document.createElement("textarea");
    input.placeholder="Masukkan alasan...";
-   input.style.cssText="width:100%;min-height:90px;padding:10px;border:1px solid #ccd2e5;border-radius:8px";
+   input.style.cssText="width:100%;min-height:90px;padding:10px;border:1px solid #49345f;border-radius:8px;background:#100c17;color:#fff";
    kotak.appendChild(input);
   }
   const batal=document.createElement("button");

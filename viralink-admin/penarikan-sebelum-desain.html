@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Penarikan Promotor - ViraLink Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5fb;font-family:Arial;color:#25243a}
+header{background:#5425a8;color:white;padding:20px}
+main{max-width:900px;margin:20px auto;padding:15px}
+button{padding:11px 15px;border:0;border-radius:8px;cursor:pointer;background:#6035bd;color:white;margin:4px 4px 4px 0}
+.secondary{background:#e9e3f8;color:#48218c}
+.bayar{background:#16834a}
+.tolak{background:#c0392b}
+.card{background:white;padding:16px;margin:12px 0;border-radius:12px;box-shadow:0 2px 8px #0000000c}
+.info{font-size:13px;line-height:1.8;overflow-wrap:anywhere}
+.status{font-weight:bold}
+#pesan{margin:15px 0}
+</style>
+</head>
+<body>
+<header>
+<h2>Penarikan Promotor</h2>
+<div id="email">Memeriksa Admin...</div>
+</header>
+<main>
+<button class="secondary" onclick="location.href='dashboard.html'">← Dashboard</button>
+<button id="muat">Muat Ulang</button>
+
+<section class="card">
+ <h3>Pengaturan Biaya Transfer</h3>
+ <p class="info">Pilih sesuai biaya transfer aktual DANA ke bank atau kuota gratis yang tersedia.</p>
+ <label for="biayaTransfer">Biaya transfer aktual (Rupiah)</label>
+ <input id="biayaTransfer" type="number" min="0" max="100000" step="1" value="0" required style="padding:11px;border:1px solid #ccc;border-radius:8px;width:100%;max-width:300px">
+ <p><button id="simpanBiaya">Simpan Biaya Transfer</button></p>
+ <p id="pesanBiaya"></p>
+</section>
+
+<p id="pesan">Memuat penarikan...</p>
+<div id="daftar"></div>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const API="https://viralink-api.firmansahisa787.workers.dev";
+const $=id=>document.getElementById(id);
+let pengguna=null,token=null;
+
+function rupiah(n){
+ return new Intl.NumberFormat("id-ID",{
+  style:"currency",currency:"IDR",maximumFractionDigits:0
+ }).format(n||0);
+}
+
+async function panggil(path,opsi={}){
+ const hasil=await fetch(API+path,{
+  ...opsi,
+  headers:{
+   "Authorization":"Bearer "+token,
+   ...(opsi.headers||{})
+  }
+ });
+ const data=await hasil.json();
+ if(!hasil.ok||data.status!=="berhasil"){
+  throw new Error(data.pesan||"Permintaan gagal");
+ }
+ return data;
+}
+
+function teks(tag,isi){
+ const el=document.createElement(tag);
+ el.textContent=isi;
+ return el;
+}
+
+function tanyaHalaman(teksPesan,mintaAlasan=false){
+ return new Promise(resolve=>{
+  const latar=document.createElement("div");
+  latar.style.cssText="position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;padding:20px;z-index:9999";
+  const kotak=document.createElement("div");
+  kotak.style.cssText="background:white;padding:22px;border-radius:14px;width:100%;max-width:420px";
+  const judul=document.createElement("p");
+  judul.style.whiteSpace="pre-line";
+  judul.textContent=teksPesan;
+  kotak.appendChild(judul);
+  let input=null;
+  if(mintaAlasan){
+   input=document.createElement("textarea");
+   input.placeholder="Masukkan alasan...";
+   input.style.cssText="width:100%;min-height:90px;padding:10px;border:1px solid #ccd2e5;border-radius:8px";
+   kotak.appendChild(input);
+  }
+  const batal=document.createElement("button");
+  batal.textContent="Batal";
+  batal.style.background="#777";
+  batal.onclick=()=>{latar.remove();resolve(null);};
+  const lanjut=document.createElement("button");
+  lanjut.textContent=mintaAlasan?"Kirim":"Ya, Lanjutkan";
+  lanjut.onclick=()=>{
+   latar.remove();
+   resolve(input?input.value.trim():true);
+  };
+  kotak.append(batal,lanjut);
+  latar.appendChild(kotak);
+  document.body.appendChild(latar);
+  if(input)input.focus();
+ });
+}
+
+async function muatPengaturanBiaya(){
+ const data=await panggil("/admin/withdrawal-settings");
+ $("biayaTransfer").value=String(data.transfer_fee);
+ $("pesanBiaya").textContent="Biaya transfer saat ini: "+rupiah(data.transfer_fee);
+}
+
+async function simpanPengaturanBiaya(){
+ try{
+  token=await pengguna.getIdToken(true);
+  const biaya=Number($("biayaTransfer").value);
+  await panggil("/admin/withdrawal-settings",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({transfer_fee:biaya})
+  });
+  $("pesanBiaya").textContent="Biaya transfer berhasil disimpan: "+rupiah(biaya);
+  await muatPenarikan();
+ }catch(error){
+  $("pesanBiaya").textContent="Gagal menyimpan: "+error.message;
+ }
+}
+
+async function prosesPenolakan(id){
+ const alasan=await tanyaHalaman("Masukkan alasan penolakan (minimal 5 karakter):",true);
+ if(alasan===null)return;
+ if(alasan.trim().length<5){
+  $("pesan").textContent="Alasan penolakan minimal 5 karakter.";
+  return;
+ }
+ if(!await tanyaHalaman("Yakin menolak permintaan penarikan ini?"))return;
+
+ try{
+  token=await pengguna.getIdToken(true);
+  await panggil("/admin/withdrawals/reject",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({requestId:id,alasan:alasan.trim()})
+  });
+  $("pesan").textContent="Penarikan berhasil ditolak. Saldo promotor dilepaskan kembali.";
+  await muatPenarikan();
+ }catch(error){
+  $("pesan").textContent="Penolakan gagal: "+error.message;
+ }
+}
+
+async function prosesPembayaran(id,nominal,biaya,bersih){
+ const yakin=await tanyaHalaman(
+  "KONFIRMASI TRANSFER PENARIKAN\n\n"+
+  "Nominal kotor: "+rupiah(nominal)+
+  "\nBiaya transfer: "+rupiah(biaya)+
+  "\nTransfer ke promotor: "+rupiah(bersih)+
+  "\n\nTransfer uang bersih tersebut terlebih dahulu. Konfirmasi hanya setelah transfer benar-benar berhasil.\n\nLanjutkan pencatatan pembayaran?"
+ );
+ if(!yakin)return;
+
+ try{
+  token=await pengguna.getIdToken(true);
+  await panggil("/admin/withdrawals/pay",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({requestId:id,konfirmasi:true})
+  });
+  $("pesan").textContent="Pembayaran berhasil dicatat.";
+  await muatPenarikan();
+ }catch(error){
+  $("pesan").textContent="Pencatatan pembayaran gagal: "+error.message;
+ }
+}
+
+async function muatPenarikan(){
+ $("pesan").textContent="Memuat daftar penarikan...";
+ $("daftar").replaceChildren();
+
+ try{
+  token=await pengguna.getIdToken(true);
+  const data=await panggil("/admin/withdrawals");
+  const daftar=data.penarikan||[];
+
+  if(!daftar.length){
+   $("pesan").textContent="Belum ada permintaan penarikan.";
+   return;
+  }
+
+  $("pesan").textContent="Menampilkan "+daftar.length+" permintaan penarikan.";
+
+  daftar.forEach(p=>{
+   const kartu=document.createElement("section");
+   kartu.className="card";
+   kartu.appendChild(teks("h3","Penarikan "+p.id));
+   const biaya=p.transfer_fee||0;
+   const bersih=p.net_amount??(p.amount-biaya);
+   kartu.appendChild(teks("p","Nominal kotor: "+rupiah(p.amount)));
+   kartu.appendChild(teks("p","Biaya transfer: "+rupiah(biaya)));
+   kartu.appendChild(teks("p","Diterima promotor: "+rupiah(bersih)));
+
+   const status=teks("p","Status: "+p.status.toUpperCase());
+   status.className="status";
+   kartu.appendChild(status);
+
+   const info=teks("div",
+    "UID Promotor: "+p.promotor_uid+
+    "\nBank: "+p.bank_name+
+    "\nNomor Rekening: "+p.account_number+
+    "\nNama Pemilik: "+p.account_name+
+    "\nJumlah Tugas: "+p.jumlah_tugas+
+    "\nDiminta: "+(p.requested_at||"-")
+   );
+   info.className="info";
+   info.style.whiteSpace="pre-line";
+   kartu.appendChild(info);
+
+   if(p.status==="menunggu"||p.status==="diproses"){
+    const area=document.createElement("div");
+    area.style.marginTop="12px";
+
+    const bayar=document.createElement("button");
+    bayar.className="bayar";
+    bayar.textContent="Konfirmasi Sudah Transfer";
+    bayar.addEventListener("click",()=>prosesPembayaran(
+     p.id,p.amount,p.transfer_fee||0,p.net_amount??(p.amount-(p.transfer_fee||0))
+    ));
+
+    const tolak=document.createElement("button");
+    tolak.className="tolak";
+    tolak.textContent="Tolak Penarikan";
+    tolak.addEventListener("click",()=>prosesPenolakan(p.id));
+
+    area.append(bayar,tolak);
+    kartu.appendChild(area);
+   }
+
+   if(p.rejection_reason){
+    kartu.appendChild(teks("p","Alasan penolakan: "+p.rejection_reason));
+   }
+   if(p.paid_at){
+    kartu.appendChild(teks("p","Dibayar pada: "+p.paid_at));
+   }
+
+   $("daftar").appendChild(kartu);
+  });
+ }catch(error){
+  $("pesan").textContent="Gagal memuat penarikan: "+error.message;
+ }
+}
+
+onAuthStateChanged(auth,async user=>{
+ if(!user){
+  location.href="index.html";
+  return;
+ }
+
+ pengguna=user;
+ try{
+  const admin=await getDoc(doc(db,"admins",user.uid));
+  if(!admin.exists()||admin.data().aktif!==true){
+   location.href="index.html";
+   return;
+  }
+
+  $("email").textContent=user.email||"Admin";
+  token=await user.getIdToken();
+  await panggil("/auth/check",{method:"POST"});
+  await muatPengaturanBiaya();
+  await muatPenarikan();
+ }catch(error){
+  $("pesan").textContent="Verifikasi Admin gagal: "+error.message;
+ }
+});
+
+$("muat").addEventListener("click",async()=>{
+ if(pengguna){
+  await muatPengaturanBiaya();
+  await muatPenarikan();
+ }
+});
+
+$("simpanBiaya").addEventListener("click",simpanPengaturanBiaya);
+</script>
+</body>
+</html>

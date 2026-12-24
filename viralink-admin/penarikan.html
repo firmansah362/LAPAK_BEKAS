@@ -221,7 +221,11 @@ async function prosesPembayaran(id,nominal,biaya,bersih){
  }
 }
 
+let muatPenarikanSedang = false;
+
 async function muatPenarikan(){
+ if(muatPenarikanSedang)return;
+ muatPenarikanSedang=true;
  $("pesan").textContent="Memuat daftar penarikan...";
  $("daftar").replaceChildren();
 
@@ -237,7 +241,13 @@ async function muatPenarikan(){
 
   $("pesan").textContent="Menampilkan "+daftar.length+" permintaan penarikan.";
 
+  const idTerlihat = new Set();
+
   daftar.forEach(p=>{
+   const idPenarikan = String(p.id);
+   if(idTerlihat.has(idPenarikan))return;
+   idTerlihat.add(idPenarikan);
+
    const kartu=document.createElement("section");
    kartu.className="card";
    kartu.appendChild(teks("h3","Penarikan "+p.id));
@@ -294,6 +304,8 @@ async function muatPenarikan(){
   });
  }catch(error){
   $("pesan").textContent="Gagal memuat penarikan: "+error.message;
+ }finally{
+  muatPenarikanSedang=false;
  }
 }
 

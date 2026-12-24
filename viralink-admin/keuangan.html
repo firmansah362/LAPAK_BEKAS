@@ -5,36 +5,72 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Keuangan - ViraLink Admin</title>
 <style>
+
 *{box-sizing:border-box}
-body{margin:0;background:#f3f4fb;font-family:Arial;color:#202443}
-header{background:linear-gradient(120deg,#242044,#6554e8);color:white;padding:22px 18px}
-header h2{margin:0 0 7px}
-header p{margin:0;color:#ddd8ff;font-size:13px}
-main{max-width:950px;margin:auto;padding:16px}
-.card{background:white;padding:18px;border-radius:15px;box-shadow:0 4px 16px #00000008;margin-bottom:14px}
-.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.label{font-size:12px;color:#858ba2}
-.number{font-size:21px;font-weight:bold;margin-top:9px;overflow-wrap:anywhere}
-h3{font-size:17px;margin-top:0}
-button{border:0;border-radius:9px;padding:12px 15px;background:#6554e8;color:white;font-weight:bold;cursor:pointer}
-button.secondary{background:#eceaff;color:#5142c5}
-input,select{width:100%;padding:12px;border:1px solid #d9dbea;border-radius:9px;margin:7px 0 14px;font-size:14px;background:white}
-label{font-size:13px;font-weight:bold}
-small,.info{font-size:12px;color:#737991;line-height:1.6}
-.check{display:flex;gap:9px;align-items:flex-start;margin:12px 0}
-.check input{width:auto;margin:2px 0}
-.transaksi{border-top:1px solid #eee;padding:13px 0}
+:root{color-scheme:dark}
+body{margin:0;background:#000;font-family:Arial,sans-serif;color:#f5f1ff}
+header{
+ background:linear-gradient(120deg,#160b2b,#35136b 55%,#6428bd);
+ color:white;padding:25px 18px;border-bottom:1px solid #51218c
+}
+.brand{display:flex;align-items:center;gap:11px}
+.logo{
+ width:42px;height:42px;display:inline-flex;align-items:center;
+ justify-content:center;border-radius:13px;
+ background:linear-gradient(145deg,#a34de8,#6123bd);
+ border:1px solid #c18aff;box-shadow:0 4px 18px #0005;
+ font-size:17px;font-weight:900;letter-spacing:-1px
+}
+header h2{margin:0 0 8px;font-size:23px}
+header p{margin:0;color:#ded0ff;font-size:13px;line-height:1.5}
+main{max-width:950px;margin:auto;padding:18px 16px}
+.card{
+ background:linear-gradient(155deg,#17121f,#0c0a11);
+ border:1px solid #332344;padding:18px;border-radius:15px;
+ box-shadow:0 8px 24px #0008;margin-bottom:14px;min-width:0
+}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.label{font-size:12px;color:#bca9d2;line-height:1.5}
+.number{font-size:21px;font-weight:bold;margin-top:9px;overflow-wrap:anywhere;color:#d3a6ff}
+h3{font-size:17px;margin-top:0;color:#fff}
+button{
+ border:1px solid #8d50cf;border-radius:9px;padding:12px 15px;
+ background:linear-gradient(110deg,#7130c8,#a34de8);
+ color:white;font-weight:bold;cursor:pointer
+}
+button.secondary{background:#21172e;color:#e5d4ff;border-color:#49345f}
+button:disabled{opacity:.55;cursor:not-allowed}
+input,select{
+ width:100%;padding:12px;border:1px solid #49345f;border-radius:9px;
+ margin:7px 0 14px;font-size:14px;background:#100c17;color:#fff;
+ outline:none
+}
+input:focus,select:focus{border-color:#a34de8;box-shadow:0 0 0 2px #8d50cf33}
+input::placeholder{color:#81738f}
+label{font-size:13px;font-weight:bold;color:#e5d4ff}
+small,.info{font-size:12px;color:#bca9d2;line-height:1.7;overflow-wrap:anywhere}
+.check{display:flex;gap:9px;align-items:flex-start;margin:12px 0;color:#e5d4ff;line-height:1.6}
+.check input{width:auto;margin:2px 0;accent-color:#9145dc}
+.transaksi{border-top:1px solid #332344;padding:14px 0;overflow-wrap:anywhere}
 .transaksi:first-child{border-top:0}
-.masuk{color:#16834a}.keluar{color:#c0392b}
+.masuk{color:#8af0b5}.keluar{color:#ffadb9}
 .bar{display:flex;gap:8px;flex-wrap:wrap}
-#pesan{font-size:13px;line-height:1.6;color:#6554e8}
-a{color:#6554e8;text-decoration:none}
-@media(min-width:650px){.cards{grid-template-columns:repeat(3,1fr)}}
+#pesan{font-size:13px;line-height:1.6;color:#d3a6ff;overflow-wrap:anywhere}
+a{color:#c99aff;text-decoration:none}
+@media(min-width:650px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:380px){
+ header{padding:22px 15px}
+ main{padding:14px 11px}
+ .card{padding:14px}
+ .number{font-size:19px}
+ .cards{gap:8px}
+}
+
 </style>
 </head>
 <body>
 <header>
-<h2>Keuangan ViraLink</h2>
+<h2 class="brand"><span class="logo">VL</span><span>Keuangan ViraLink</span></h2>
 <p>Pencatatan pemasukan, pengeluaran, dan dana titipan</p>
 </header>
 

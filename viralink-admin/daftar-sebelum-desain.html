@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daftar Kampanye - ViraLink Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f4fb;font-family:Arial,sans-serif;color:#202443}
+header{background:linear-gradient(120deg,#242044,#6554e8);color:white;padding:28px 20px}
+header h2{margin:0 0 8px;font-size:23px}
+header p{margin:0;color:#ddd8ff;font-size:13px}
+main{max-width:750px;margin:auto;padding:18px}
+.card{background:white;padding:20px;border-radius:16px;margin-bottom:15px;box-shadow:0 4px 16px #0000000a}
+.campaign{background:#fff;border:1px solid #ececf5;border-radius:13px;padding:17px;margin:13px 0}
+.campaign strong{font-size:16px;line-height:1.5;display:block}
+.status{display:inline-block;padding:7px 11px;border-radius:20px;font-size:12px;font-weight:bold;margin-top:10px}
+.status.menunggu{background:#fff3d8;color:#946200}
+.status.disetujui{background:#dcfce7;color:#16733b}
+.status.ditolak{background:#fee2e2;color:#b42318}
+.status.lainnya{background:#eee;color:#555}
+.info{font-size:13px;color:#737991;line-height:1.8;margin:10px 0 14px}
+button{border:0;border-radius:10px;padding:12px 17px;background:#6554e8;color:white;font-weight:bold;font-size:13px;cursor:pointer}
+button:active{opacity:.8}
+#pesan{font-size:13px;color:#777;line-height:1.6}
+.kembali{width:100%;margin-bottom:20px}
+
+.ringkasan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.ringkasan-item{background:white;padding:12px;border-radius:11px;box-shadow:0 3px 12px #00000008}
+.ringkasan-item strong{display:block;font-size:20px;margin-bottom:4px}
+.ringkasan-item span{font-size:11px;font-weight:bold}
+.r-total strong,.r-total span{color:#6554e8}
+.r-menunggu strong,.r-menunggu span{color:#946200}
+.r-disetujui strong,.r-disetujui span{color:#16733b}
+.r-ditolak strong,.r-ditolak span{color:#b42318}
+</style>
+</head>
+<body>
+<header>
+<h2>Daftar Semua Kampanye</h2>
+<p>Pemeriksaan dan pengelolaan kampanye ViraLink</p>
+</header>
+<main>
+
+<div class="ringkasan">
+<div class="ringkasan-item r-total"><strong id="jumlahTotal">0</strong><span>Total Kampanye</span></div>
+<div class="ringkasan-item r-menunggu"><strong id="jumlahMenunggu">0</strong><span>Menunggu Pemeriksaan</span></div>
+<div class="ringkasan-item r-disetujui"><strong id="jumlahDisetujui">0</strong><span>Disetujui</span></div>
+<div class="ringkasan-item r-ditolak"><strong id="jumlahDitolak">0</strong><span>Ditolak</span></div>
+</div>
+<div class="card">
+<p id="pesan">Memeriksa akun dan memuat kampanye...</p>
+<div id="daftar"></div>
+</div>
+<button class="kembali" onclick="location.href='dashboard.html'">← Kembali ke Dashboard</button>
+</main>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {doc,getDoc,collection,onSnapshot,query,orderBy} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const pesan=document.getElementById("pesan");
+const daftar=document.getElementById("daftar");
+
+onAuthStateChanged(auth,async(user)=>{
+ if(!user){
+  location.href="index.html";
+  return;
+ }
+
+ try{
+  const admin=await getDoc(doc(db,"admins",user.uid));
+  if(!admin.exists() || admin.data().aktif!==true){
+   await signOut(auth);
+   location.href="index.html";
+   return;
+  }
+
+  const q=query(collection(db,"campaigns"),orderBy("createdAt","desc"));
+
+  onSnapshot(q,(hasil)=>{
+   daftar.innerHTML="";
+
+   let menunggu=0;
+   let disetujui=0;
+   let ditolak=0;
+
+   hasil.forEach(dok=>{
+    const data=dok.data();
+
+    if(data.status==="menunggu_pemeriksaan") menunggu++;
+    if(data.status==="disetujui") disetujui++;
+    if(data.status==="ditolak") ditolak++;
+    const elemen=document.createElement("div");
+    elemen.className="campaign";
+
+    const nama=document.createElement("strong");
+    nama.textContent=data.nama||"Tanpa nama";
+
+    const status=document.createElement("div");
+    const statusKampanye=data.status||"";
+    status.className="status";
+    if(statusKampanye==="menunggu_pemeriksaan"){
+     status.classList.add("menunggu");
+     status.textContent="Menunggu Pemeriksaan";
+    }else if(statusKampanye==="disetujui"){
+     status.classList.add("disetujui");
+     status.textContent="Disetujui";
+    }else if(statusKampanye==="ditolak"){
+     status.classList.add("ditolak");
+     status.textContent="Ditolak";
+    }else{
+     status.classList.add("lainnya");
+     status.textContent=statusKampanye||"Status tidak diketahui";
+    }
+
+    const info=document.createElement("p");
+    info.className="info";
+    info.textContent="Anggaran: Rp"+Number(data.anggaran||0).toLocaleString("id-ID")+
+     " | Imbalan: Rp"+Number(data.rewardPerTugas||0).toLocaleString("id-ID")+
+     " | Kuota: "+Number(data.kuota||0)+" tugas";
+
+    const tombol=document.createElement("button");
+    tombol.textContent="Lihat Detail";
+    tombol.onclick=()=>location.href="detail.html?id="+encodeURIComponent(dok.id);
+
+    elemen.append(nama,status,info,tombol);
+    daftar.appendChild(elemen);
+   });
+
+   document.getElementById("jumlahTotal").textContent=hasil.size;
+   document.getElementById("jumlahMenunggu").textContent=menunggu;
+   document.getElementById("jumlahDisetujui").textContent=disetujui;
+   document.getElementById("jumlahDitolak").textContent=ditolak;
+
+   pesan.textContent=hasil.empty
+    ?"Belum ada kampanye."
+    :"Total "+hasil.size+" kampanye.";
+  },error=>{
+   pesan.textContent="Gagal memuat kampanye: "+error.message;
+  });
+
+ }catch(error){
+  pesan.textContent="Gagal memeriksa akun: "+error.message;
+ }
+});
+</script>
+</body>
+</html>

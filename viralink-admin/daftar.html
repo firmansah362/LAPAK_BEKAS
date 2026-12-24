@@ -5,39 +5,78 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Daftar Kampanye - ViraLink Admin</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#f3f4fb;font-family:Arial,sans-serif;color:#202443}
-header{background:linear-gradient(120deg,#242044,#6554e8);color:white;padding:28px 20px}
-header h2{margin:0 0 8px;font-size:23px}
-header p{margin:0;color:#ddd8ff;font-size:13px}
-main{max-width:750px;margin:auto;padding:18px}
-.card{background:white;padding:20px;border-radius:16px;margin-bottom:15px;box-shadow:0 4px 16px #0000000a}
-.campaign{background:#fff;border:1px solid #ececf5;border-radius:13px;padding:17px;margin:13px 0}
-.campaign strong{font-size:16px;line-height:1.5;display:block}
-.status{display:inline-block;padding:7px 11px;border-radius:20px;font-size:12px;font-weight:bold;margin-top:10px}
-.status.menunggu{background:#fff3d8;color:#946200}
-.status.disetujui{background:#dcfce7;color:#16733b}
-.status.ditolak{background:#fee2e2;color:#b42318}
-.status.lainnya{background:#eee;color:#555}
-.info{font-size:13px;color:#737991;line-height:1.8;margin:10px 0 14px}
-button{border:0;border-radius:10px;padding:12px 17px;background:#6554e8;color:white;font-weight:bold;font-size:13px;cursor:pointer}
-button:active{opacity:.8}
-#pesan{font-size:13px;color:#777;line-height:1.6}
-.kembali{width:100%;margin-bottom:20px}
 
-.ringkasan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
-.ringkasan-item{background:white;padding:12px;border-radius:11px;box-shadow:0 3px 12px #00000008}
-.ringkasan-item strong{display:block;font-size:20px;margin-bottom:4px}
-.ringkasan-item span{font-size:11px;font-weight:bold}
-.r-total strong,.r-total span{color:#6554e8}
-.r-menunggu strong,.r-menunggu span{color:#946200}
-.r-disetujui strong,.r-disetujui span{color:#16733b}
-.r-ditolak strong,.r-ditolak span{color:#b42318}
+*{box-sizing:border-box}
+:root{color-scheme:dark}
+body{margin:0;background:#000;font-family:Arial,sans-serif;color:#f5f1ff}
+header{
+ background:linear-gradient(120deg,#160b2b,#35136b 55%,#6428bd);
+ color:white;padding:27px 20px;border-bottom:1px solid #51218c
+}
+.brand{display:flex;align-items:center;gap:11px}
+.logo{
+ width:42px;height:42px;display:inline-flex;align-items:center;
+ justify-content:center;border-radius:13px;
+ background:linear-gradient(145deg,#a34de8,#6123bd);
+ border:1px solid #c18aff;box-shadow:0 4px 18px #0005;
+ font-size:17px;font-weight:900;letter-spacing:-1px
+}
+header h2{margin:0 0 8px;font-size:23px}
+header p{margin:0;color:#ded0ff;font-size:13px;line-height:1.5}
+main{max-width:750px;margin:auto;padding:20px 16px}
+.card{
+ background:linear-gradient(155deg,#17121f,#0c0a11);
+ border:1px solid #332344;padding:19px;border-radius:17px;
+ margin-bottom:15px;box-shadow:0 10px 28px #0008
+}
+.campaign{
+ background:linear-gradient(145deg,#211334,#15101f);
+ border:1px solid #493064;border-radius:13px;padding:17px;margin:13px 0
+}
+.campaign strong{font-size:16px;line-height:1.5;display:block;color:#fff;overflow-wrap:anywhere}
+.status{
+ display:inline-block;padding:7px 11px;border-radius:20px;
+ font-size:12px;font-weight:bold;margin-top:10px;border:1px solid transparent
+}
+.status.menunggu{background:#493719;color:#ffd78a;border-color:#856326}
+.status.disetujui{background:#123b2b;color:#8af0b5;border-color:#267b50}
+.status.ditolak{background:#491d28;color:#ffadb9;border-color:#873b4a}
+.status.lainnya{background:#30263b;color:#dfc9f7;border-color:#58416d}
+.info{font-size:13px;color:#c3b5d5;line-height:1.8;margin:10px 0 14px;overflow-wrap:anywhere}
+button{
+ border:1px solid #8d50cf;border-radius:11px;padding:12px 17px;
+ background:linear-gradient(110deg,#7130c8,#a34de8);
+ color:white;font-weight:bold;font-size:13px;cursor:pointer
+}
+button:active{opacity:.8}
+#pesan{font-size:13px;color:#c7b9dc;line-height:1.6}
+.kembali{width:100%;margin-bottom:20px;background:#21172e;border-color:#49345f;color:#e5d4ff}
+.ringkasan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:15px}
+.ringkasan-item{
+ background:linear-gradient(155deg,#17121f,#0c0a11);
+ border:1px solid #332344;padding:14px;border-radius:13px;
+ box-shadow:0 5px 16px #0006;min-width:0
+}
+.ringkasan-item strong{display:block;font-size:23px;margin-bottom:6px;overflow-wrap:anywhere}
+.ringkasan-item span{font-size:11px;font-weight:bold;color:#c3b5d5}
+.r-total strong{color:#d3a6ff}
+.r-menunggu strong{color:#ffd78a}
+.r-disetujui strong{color:#8af0b5}
+.r-ditolak strong{color:#ffadb9}
+@media(max-width:380px){
+ header{padding:23px 16px}
+ main{padding:15px 11px}
+ .card{padding:15px}
+ .ringkasan-item{padding:12px}
+ .ringkasan-item strong{font-size:21px}
+ .campaign{padding:14px}
+}
+
 </style>
 </head>
 <body>
 <header>
-<h2>Daftar Semua Kampanye</h2>
+<h2 class="brand"><span class="logo">VL</span><span>Daftar Semua Kampanye</span></h2>
 <p>Pemeriksaan dan pengelolaan kampanye ViraLink</p>
 </header>
 <main>

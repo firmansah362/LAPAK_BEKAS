@@ -44,7 +44,15 @@ main{max-width:1100px;margin:auto;padding:30px 7%}
 .campaign-data{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;border-top:1px solid #29202f;margin-top:15px;padding-top:14px}
 .campaign-data small{display:block;color:#999;font-size:12px}
 .campaign-data strong{display:block;color:#c49aff;font-size:16px;margin-top:5px}
-.demo-note{font-size:11px;color:#93859f;text-align:center;margin:14px 0 8px}
+.empty-state{background:#080808;border:1px dashed #49365e;border-radius:17px;padding:28px 18px;text-align:center;color:#aaa;font-size:14px;line-height:1.6}
+.campaign .status{display:inline-block}
+.status.reject{background:#451f29;color:#ffabb8}
+.status.neutral{background:#292333;color:#d0c2e0}
+.campaign-data{grid-template-columns:repeat(4,minmax(0,1fr))}
+.campaign-data>div{min-width:0}
+.campaign-data strong{overflow-wrap:anywhere}
+.campaign-description{margin-top:5px!important}
+.campaign-id{font-size:10px;color:#766b80;margin-top:12px;overflow-wrap:anywhere}
 .notice{display:none;background:#160d25;border:1px solid #69458a;border-radius:12px;padding:12px;color:#dfc5f7;font-size:12px;line-height:1.5;margin:12px 0}
 #pesanHalaman{font-size:12px;color:#ffb5b5;overflow-wrap:anywhere}
 .bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#090711;border-top:1px solid #39284b;display:flex;justify-content:space-around;padding:10px 5px calc(10px + env(safe-area-inset-bottom));z-index:5}
@@ -95,66 +103,42 @@ button:focus-visible,a:focus-visible{outline:2px solid #d7aaff;outline-offset:3p
   </section>
   <p id="pesanHalaman" aria-live="polite"></p>
 
-  <div class="section-title"><h2>Ringkasan Kampanye</h2><span>SIMULASI</span></div>
+  <div class="section-title"><h2>Ringkasan Kampanye</h2><span>DATA AKUN</span></div>
   <section class="stats">
     <div class="stat">
       <div class="stat-icon">📢</div>
       <div class="stat-label">Total Kampanye</div>
-      <div class="stat-value">3</div>
-      <div class="stat-note">Contoh data</div>
+      <div class="stat-value" id="totalKampanye">—</div>
+      <div class="stat-note">Kampanye milik akun ini</div>
     </div>
     <div class="stat">
       <div class="stat-icon">💰</div>
       <div class="stat-label">Total Anggaran</div>
-      <div class="stat-value">Rp250.000</div>
-      <div class="stat-note">Contoh anggaran</div>
+      <div class="stat-value" id="totalAnggaran">—</div>
+      <div class="stat-note">Akumulasi anggaran kampanye</div>
     </div>
     <div class="stat">
-      <div class="stat-icon">👆</div>
-      <div class="stat-label">Klik Valid</div>
-      <div class="stat-value">1.250</div>
-      <div class="stat-note">Contoh statistik</div>
+      <div class="stat-icon">🎯</div>
+      <div class="stat-label">Total Kuota</div>
+      <div class="stat-value" id="totalKuota">—</div>
+      <div class="stat-note">Kuota seluruh kampanye</div>
     </div>
     <div class="stat">
       <div class="stat-icon">✓</div>
-      <div class="stat-label">Tugas Selesai</div>
-      <div class="stat-value">320</div>
-      <div class="stat-note">Contoh statistik</div>
+      <div class="stat-label">Kampanye Disetujui</div>
+      <div class="stat-value" id="totalDisetujui">—</div>
+      <div class="stat-note">Berdasarkan status kampanye</div>
     </div>
   </section>
 
-  <div class="section-title"><h2>Kampanye Saya</h2><span>LIHAT SEMUA →</span></div>
+  <div class="section-title"><h2>Kampanye Saya</h2><span id="jumlahKampanye">MEMUAT...</span></div>
   <button class="create" onclick="location.href='kampanye.html'"><span>＋</span> Buat Kampanye Baru</button>
-
-
-  <section class="campaign">
-    <div class="campaign-top">
-      <div><h3>Promosi Produk UMKM</h3><p>Kampanye promosi produk</p></div>
-      <span class="status">Aktif</span>
-    </div>
-    <div class="campaign-data">
-      <div><small>Anggaran contoh</small><strong>Rp100.000</strong></div>
-      <div><small>Klik valid contoh</small><strong>750</strong></div>
-      <div><small>Tugas selesai</small><strong>150</strong></div>
-      <div><small>Imbalan per tugas</small><strong>Rp500</strong></div>
-    </div>
-  </section>
-
-  <section class="campaign">
-    <div class="campaign-top">
-      <div><h3>Pengenalan Toko Online</h3><p>Kampanye pengenalan toko</p></div>
-      <span class="status wait">Menunggu</span>
-    </div>
-    <div class="campaign-data">
-      <div><small>Anggaran contoh</small><strong>Rp100.000</strong></div>
-      <div><small>Klik valid contoh</small><strong>500</strong></div>
-      <div><small>Tugas selesai</small><strong>100</strong></div>
-      <div><small>Imbalan per tugas</small><strong>Rp500</strong></div>
-    </div>
-  </section>
+  <div id="daftarKampanye">
+    <div class="empty-state">Memuat kampanye akun...</div>
+  </div>
 
   <div class="notice" id="menuNotice"></div>
-  <p class="demo-note">Tampilan simulasi — angka bukan data keuangan atau transaksi sebenarnya.</p>
+
   <button class="create" id="keluar" style="background:#30213f;box-shadow:none">Keluar dari Akun</button>
 </main>
 
@@ -168,37 +152,194 @@ button:focus-visible,a:focus-visible{outline:2px solid #d7aaff;outline-offset:3p
 <script type="module">
 import {auth,db} from "./firebase.js";
 import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import {
+  doc,getDoc,collection,getDocs,query,where
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const ADMIN_UID="R3rzW1x8eATobfL7dczfX1fKP8F2";
 
-window.menuInfo=(nama)=>{
- const box=document.getElementById("menuNotice");
- box.textContent="Menu "+nama+" belum tersedia. Ini masih tampilan simulasi.";
- box.style.display="block";
- box.scrollIntoView({behavior:"smooth",block:"nearest"});
+const rupiah = nilai => new Intl.NumberFormat("id-ID", {
+  style:"currency",currency:"IDR",maximumFractionDigits:0
+}).format(Number(nilai)||0);
+
+const statusKampanye = status => {
+  const daftar = {
+    menunggu_pemeriksaan:["Menunggu Pemeriksaan","wait"],
+    menunggu_pembayaran:["Menunggu Pembayaran","wait"],
+    menunggu_verifikasi:["Menunggu Verifikasi","wait"],
+    disetujui:["Disetujui",""],
+    ditolak:["Ditolak","reject"],
+    selesai:["Selesai","neutral"],
+    ditutup:["Ditutup","neutral"],
+    aktif:["Aktif",""]
+  };
+  return daftar[status] || [String(status || "Belum ada status").replaceAll("_"," "), "neutral"];
 };
 
-onAuthStateChanged(auth,async(user)=>{
- if(!user){location.href="akun.html";return}
- try{
-  const hasil=await getDoc(doc(db,"users",user.uid));
-  if(!hasil.exists()){await signOut(auth);location.href="akun.html";return}
-  const data=hasil.data();
-  if(data.role!=="pengiklan" && user.uid!==ADMIN_UID){location.href="dashboard.html";return}
-  const nama=user.uid===ADMIN_UID?"Akun Admin":(data.nama||"Pengiklan ViraLink");
-  document.getElementById("labelPeran").textContent=user.uid===ADMIN_UID?"✦ Administrator ViraLink":"✦ Akun Pengiklan ViraLink";
-  document.getElementById("nama").textContent=nama;
-  document.getElementById("email").textContent=user.email||"";
-  document.getElementById("inisial").textContent=(nama.trim()[0]||"P").toUpperCase();
- }catch(error){
-  document.getElementById("pesanHalaman").textContent="Gagal memuat profil: "+error.message;
- }
+function tampilkanKampanye(dokumen) {
+  const wadah = document.getElementById("daftarKampanye");
+  wadah.replaceChildren();
+
+  if (!dokumen.length) {
+    const kosong = document.createElement("div");
+    kosong.className = "empty-state";
+    kosong.textContent = "Belum ada kampanye pada akun ini. Tekan tombol Buat Kampanye Baru untuk memulai.";
+    wadah.append(kosong);
+    return;
+  }
+
+  dokumen.forEach(item => {
+    const data = item.data();
+    const kartu = document.createElement("section");
+    kartu.className = "campaign";
+
+    const atas = document.createElement("div");
+    atas.className = "campaign-top";
+
+    const identitas = document.createElement("div");
+    const judul = document.createElement("h3");
+    judul.textContent = data.nama || "Kampanye tanpa nama";
+
+    const deskripsi = document.createElement("p");
+    deskripsi.className = "campaign-description";
+    deskripsi.textContent = data.deskripsi || "Tidak ada deskripsi kampanye.";
+
+    identitas.append(judul,deskripsi);
+
+    const status = document.createElement("span");
+    const infoStatus = statusKampanye(data.status);
+    status.className = "status " + infoStatus[1];
+    status.textContent = infoStatus[0];
+
+    atas.append(identitas,status);
+    kartu.append(atas);
+
+    const rincian = document.createElement("div");
+    rincian.className = "campaign-data";
+
+    const nilai = [
+      ["Anggaran",rupiah(data.anggaran)],
+      ["Kuota",String(Number(data.kuota)||0)+" tugas"],
+      ["Imbalan per tugas",rupiah(data.rewardPerTugas)],
+      ["Biaya layanan",rupiah(data.biayaLayanan)]
+    ];
+
+    nilai.forEach(([label,isi]) => {
+      const kolom = document.createElement("div");
+      const kecil = document.createElement("small");
+      kecil.textContent = label;
+      const kuat = document.createElement("strong");
+      kuat.textContent = isi;
+      kolom.append(kecil,kuat);
+      rincian.append(kolom);
+    });
+
+    kartu.append(rincian);
+
+    const id = document.createElement("div");
+    id.className = "campaign-id";
+    id.textContent = "ID Kampanye: " + item.id;
+    kartu.append(id);
+
+    wadah.append(kartu);
+  });
+}
+
+async function muatKampanye(uid) {
+  const pesan = document.getElementById("pesanHalaman");
+  const daftar = document.getElementById("daftarKampanye");
+
+  daftar.innerHTML = '<div class="empty-state">Mengambil data kampanye...</div>';
+
+  try {
+    const hasil = await getDocs(query(
+      collection(db,"campaigns"),
+      where("pengiklanUid","==",uid)
+    ));
+
+    const kampanye = hasil.docs;
+    const totalAnggaran = kampanye.reduce(
+      (jumlah,item) => jumlah + (Number(item.data().anggaran)||0),0
+    );
+    const totalKuota = kampanye.reduce(
+      (jumlah,item) => jumlah + (Number(item.data().kuota)||0),0
+    );
+    const disetujui = kampanye.filter(
+      item => item.data().status === "disetujui"
+    ).length;
+
+    document.getElementById("totalKampanye").textContent = kampanye.length;
+    document.getElementById("totalAnggaran").textContent = rupiah(totalAnggaran);
+    document.getElementById("totalKuota").textContent = totalKuota.toLocaleString("id-ID");
+    document.getElementById("totalDisetujui").textContent = disetujui;
+    document.getElementById("jumlahKampanye").textContent =
+      kampanye.length + " KAMPANYE";
+
+    tampilkanKampanye(kampanye);
+  } catch(error) {
+    console.error("Gagal memuat kampanye pengiklan:",error);
+    daftar.innerHTML = '<div class="empty-state">Kampanye belum dapat dimuat. Periksa koneksi internet lalu muat ulang halaman.</div>';
+    document.getElementById("jumlahKampanye").textContent = "GAGAL MEMUAT";
+    pesan.textContent = "Gagal memuat data kampanye: " + error.message;
+  }
+}
+
+window.menuInfo = nama => {
+  const box = document.getElementById("menuNotice");
+  box.textContent = "Menu " + nama + " belum tersedia.";
+  box.style.display = "block";
+  box.scrollIntoView({behavior:"smooth",block:"nearest"});
+};
+
+onAuthStateChanged(auth,async user => {
+  if (!user) {
+    location.href = "akun.html";
+    return;
+  }
+
+  try {
+    const hasil = await getDoc(doc(db,"users",user.uid));
+
+    if (!hasil.exists()) {
+      await signOut(auth);
+      location.href = "akun.html";
+      return;
+    }
+
+    const data = hasil.data();
+
+    if (data.role !== "pengiklan" && user.uid !== ADMIN_UID) {
+      location.href = "dashboard.html";
+      return;
+    }
+
+    const nama = user.uid === ADMIN_UID
+      ? "Akun Admin"
+      : (data.nama || "Pengiklan ViraLink");
+
+    document.getElementById("labelPeran").textContent =
+      user.uid === ADMIN_UID
+        ? "✦ Administrator ViraLink"
+        : "✦ Akun Pengiklan ViraLink";
+
+    document.getElementById("nama").textContent = nama;
+    document.getElementById("email").textContent = user.email || "";
+    document.getElementById("inisial").textContent =
+      (nama.trim()[0] || "P").toUpperCase();
+
+    await muatKampanye(user.uid);
+  } catch(error) {
+    console.error(error);
+    document.getElementById("pesanHalaman").textContent =
+      "Gagal memuat profil: " + error.message;
+    document.getElementById("daftarKampanye").innerHTML =
+      '<div class="empty-state">Data akun belum dapat dimuat.</div>';
+  }
 });
 
-document.getElementById("keluar").onclick=async()=>{
- await signOut(auth);
- location.href="akun.html";
+document.getElementById("keluar").onclick = async () => {
+  await signOut(auth);
+  location.href = "akun.html";
 };
 </script>
 </body>

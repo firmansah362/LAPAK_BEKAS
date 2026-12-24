@@ -80,7 +80,6 @@ const badge = document.getElementById("jumlahNotifikasiAdmin");
 const isi = document.getElementById("isiNotifikasiAdmin");
 
 const kategori = [
- {key:"buktiKampanye",judul:"Bukti Kampanye",keterangan:"Bukti kampanye menunggu pemeriksaan",url:"pembayaran-pengiklan.html"},
  {key:"penarikan",judul:"Penarikan Promotor",keterangan:"Permintaan penarikan menunggu tindakan",url:"penarikan.html"},
  {key:"tugas",judul:"Pemeriksaan Tugas",keterangan:"Bukti tugas menunggu pemeriksaan",url:"tugas.html"},
  {key:"kampanye",judul:"Persetujuan Kampanye",keterangan:"Kampanye menunggu persetujuan",url:"daftar.html"}

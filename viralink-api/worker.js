@@ -188,11 +188,7 @@ export default {
           return json({status:"gagal",pesan:"Database notifikasi belum tersedia"},500);
         }
 
-        const [buktiKampanye, penarikan, tugas, kampanye] = await Promise.all([
-          env.DB.prepare(
-            "SELECT COUNT(*) AS jumlah FROM campaign_payment_proofs WHERE status='menunggu'"
-          ).first(),
-
+        const [penarikan, tugas, kampanye] = await Promise.all([
           env.DB.prepare(
             "SELECT COUNT(*) AS jumlah FROM withdrawal_requests WHERE status='menunggu'"
           ).first(),
@@ -236,8 +232,7 @@ export default {
 
         const hasilKampanye = await kampanye.json();
         const jumlah = {
-          buktiKampanye:Number(buktiKampanye?.jumlah || 0),
-          penarikan:Number(penarikan?.jumlah || 0),
+                    penarikan:Number(penarikan?.jumlah || 0),
           tugas:Number(tugas?.jumlah || 0),
           kampanye:hasilKampanye.filter(item => item.document).length
         };

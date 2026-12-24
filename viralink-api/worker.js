@@ -1,4 +1,4 @@
-const IZIN_ASAL = ["https://firmansah362.github.io", "https://lapak-bekas.pages.dev"];
+const IZIN_ASAL = ["https://firmansah362.github.io", "https://lapak-bekas.pages.dev", "https://viralink-21z.pages.dev"];
 const ADMIN_UID = "R3rzW1x8eATobfL7dczfX1fKP8F2";
 const PROJECT_ID = "lapak-bekas-5e649";
 

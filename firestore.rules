@@ -115,12 +115,15 @@ service cloud.firestore {
         && request.resource.data.anggaran is int
         && request.resource.data.anggaran >= 10000
         && request.resource.data.anggaran % 500 == 0
-        && request.resource.data.rewardPerTugas == 500
+        && request.resource.data.rewardPerTugas is int
+        && request.resource.data.rewardPerTugas >= 200
         && request.resource.data.kuota is int
-        && request.resource.data.kuota * 500
+        && request.resource.data.kuota > 0
+        && request.resource.data.kuota
+          * request.resource.data.rewardPerTugas
           == request.resource.data.anggaran
         && request.resource.data.biayaLayanan is int
-        && request.resource.data.biayaLayanan * 20
+        && request.resource.data.biayaLayanan * 10
           == request.resource.data.anggaran
         && request.resource.data.totalTagihan ==
           request.resource.data.anggaran
@@ -154,6 +157,13 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data)
           .affectedKeys().hasOnly(['paymentStatus'])
         && request.resource.data.paymentStatus == 'dibayar'
+      ) || (
+        admin()
+        && resource.data.status == 'disetujui'
+        && resource.data.paymentStatus == 'dibayar'
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'ditutup'
       );
 
       // PENGHAPUSAN KAMPANYE DILARANG

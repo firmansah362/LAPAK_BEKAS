@@ -635,12 +635,15 @@ export default {
 
           const kuota = angka("kuota");
           const reward = angka("rewardPerTugas");
+          const anggaran = angka("anggaran");
           const terpakai = kuotaTerpakai.get(id) || 0;
           const sisaKuota = kuota - terpakai;
 
           if (
-            !Number.isSafeInteger(kuota) ||
-            !Number.isSafeInteger(reward) ||
+            !Number.isSafeInteger(kuota) || kuota <= 0 ||
+            !Number.isSafeInteger(reward) || reward < 200 ||
+            !Number.isSafeInteger(anggaran) ||
+            kuota * reward !== anggaran ||
             sisaKuota <= 0 ||
             sudahDiambil.has(id) ||
             jumlahHariIni >= 20
@@ -923,12 +926,15 @@ export default {
         const pengiklanUid = fields.pengiklanUid?.stringValue;
         const kuota = angka("kuota");
         const reward = angka("rewardPerTugas");
+        const anggaran = angka("anggaran");
 
         if (statusKampanye !== "disetujui" || statusPembayaran !== "dibayar") {
           return json({status:"gagal",pesan:"Kampanye belum disetujui dan dikonfirmasi pembayarannya"},409);
         }
         if (!Number.isSafeInteger(kuota) || kuota <= 0 ||
-            !Number.isSafeInteger(reward) || reward <= 0 || !pengiklanUid) {
+            !Number.isSafeInteger(reward) || reward < 200 ||
+            !Number.isSafeInteger(anggaran) ||
+            kuota * reward !== anggaran || !pengiklanUid) {
           return json({status:"gagal",pesan:"Data kampanye tidak valid"},409);
         }
 

@@ -106,7 +106,7 @@ footer{text-align:center;color:#81778f;padding:20px;font-size:12px}
 <footer>© 2026 ViraLink</footer>
 
 <script type="module">
-import {auth,db} from "./firebase.js";
+import {auth,db} from "./firebase-staging.js";
 import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
@@ -140,7 +140,7 @@ document.getElementById("nama").textContent=data.nama;
 const kirimHeartbeat = async () => {
 try {
 const tokenAktivitas = await user.getIdToken();
-await fetch("https://viralink-api.firmansahisa787.workers.dev/presence/heartbeat", {
+await fetch("https://viralink-api-staging.firmansahisa787.workers.dev/presence/heartbeat", {
 method: "POST",
 headers: {"Authorization": "Bearer " + tokenAktivitas}
 });
@@ -155,7 +155,7 @@ heartbeatTimer = setInterval(kirimHeartbeat, 60000);
 document.getElementById("email").textContent=user.email;
 
 const token = await user.getIdToken();
-const response = await fetch("https://viralink-api.firmansahisa787.workers.dev/tasks/balance", {
+const response = await fetch("https://viralink-api-staging.firmansahisa787.workers.dev/tasks/balance", {
   headers: {"Authorization":"Bearer " + token}
 });
 const hasilSaldo = await response.json();
@@ -179,7 +179,7 @@ async function muatRiwayatPenarikan() {
   const wadah = document.getElementById("riwayatPenarikan");
   try {
     const tokenRiwayat = await user.getIdToken();
-    const responseRiwayat = await fetch("https://viralink-api.firmansahisa787.workers.dev/withdrawals/mine", {
+    const responseRiwayat = await fetch("https://viralink-api-staging.firmansahisa787.workers.dev/withdrawals/mine", {
       headers: {"Authorization":"Bearer " + tokenRiwayat}
     });
     const dataRiwayat = await responseRiwayat.json();
@@ -255,7 +255,7 @@ formTarik.addEventListener("submit", async(event) => {
 
   try {
     const tokenTarik = await user.getIdToken();
-    const responseTarik = await fetch("https://viralink-api.firmansahisa787.workers.dev/withdrawals/request", {
+    const responseTarik = await fetch("https://viralink-api-staging.firmansahisa787.workers.dev/withdrawals/request", {
       method: "POST",
       headers: {
         "Authorization": "Bearer " + tokenTarik,

@@ -144,10 +144,14 @@ button:hover{filter:brightness(1.15)}
 <label>Anggaran promosi (rupiah)</label>
 <input id="anggaran" type="number" min="10000" step="500" required placeholder="Minimal Rp10.000">
 
+<label>Imbalan untuk setiap tugas (rupiah)</label>
+<input id="rewardPerTugas" type="number" min="200" step="1" required placeholder="Minimal Rp200">
+
+
 <div class="info">
 <div class="baris">
 <span>Imbalan per tugas</span>
-<strong>Rp500</strong>
+<strong id="nilaiReward">Rp0</strong>
 </div>
 <div class="baris">
 <span>Kuota tugas otomatis</span>
@@ -189,7 +193,7 @@ Biaya layanan ditambahkan di luar anggaran promosi. Dana imbalan promotor tidak 
 </main>
 
 <script type="module">
-import {auth,db} from "./firebase.js";
+import {auth,db} from "./firebase-staging.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {doc,getDoc,collection,addDoc,serverTimestamp,getDocs,query,where} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
@@ -255,7 +259,7 @@ lastModified:Date.now()
 
 
 async function mintaAPI(path,token,options={}){
-const response=await fetch("https://viralink-api.firmansahisa787.workers.dev"+path,{
+const response=await fetch("https://viralink-api-staging.firmansahisa787.workers.dev"+path,{
 ...options,
 headers:{
 "Authorization":"Bearer "+token,
@@ -300,7 +304,7 @@ if(info.qris_available){
 const qrisLabel=document.createElement("p");
 qrisLabel.textContent="QRIS pembayaran:";
 bagian.appendChild(qrisLabel);
-const response=await fetch("https://viralink-api.firmansahisa787.workers.dev/campaign/payment-qris",{
+const response=await fetch("https://viralink-api-staging.firmansahisa787.workers.dev/campaign/payment-qris",{
 headers:{Authorization:"Bearer "+token}
 });
 if(response.ok){
@@ -415,17 +419,23 @@ daftar.textContent="Gagal memuat kampanye: "+error.message;
 
 function hitung(){
 const anggaran=Number(anggaranInput.value)||0;
-const valid=Number.isSafeInteger(anggaran)&&anggaran>=10000&&anggaran%500===0;
-const kuota=valid?anggaran/500:0;
-const biaya=valid?anggaran*0.10:0;
+const reward=Number(document.getElementById("rewardPerTugas").value)||0;
+const validAnggaran=Number.isSafeInteger(anggaran)&&anggaran>=10000&&anggaran%500===0;
+const validReward=Number.isSafeInteger(reward)&&reward>=200;
+const valid=validAnggaran&&validReward&&anggaran%reward===0;
+const kuota=valid?anggaran/reward:0;
+const biaya=validAnggaran?anggaran/10:0;
 const total=anggaran+biaya;
 
 document.getElementById("kuota").textContent=kuota.toLocaleString("id-ID")+" tugas";
 document.getElementById("nilaiAnggaran").textContent=rupiah(anggaran);
 document.getElementById("biaya").textContent=rupiah(biaya);
 document.getElementById("total").textContent=rupiah(total);
+
+document.getElementById("nilaiReward").textContent=rupiah(reward);
 }
 anggaranInput.addEventListener("input",hitung);
+document.getElementById("rewardPerTugas").addEventListener("input",hitung);
 
 onAuthStateChanged(auth,async(user)=>{
 if(!user){
@@ -458,13 +468,24 @@ return;
 const nama=document.getElementById("nama").value.trim();
 const deskripsi=document.getElementById("deskripsi").value.trim();
 const anggaran=Number(anggaranInput.value);
+const rewardPerTugas=Number(document.getElementById("rewardPerTugas").value);
 
-if(!nama||!deskripsi||!Number.isSafeInteger(anggaran)||anggaran<10000||anggaran%500!==0){
+if(!nama||!deskripsi||
+!Number.isSafeInteger(anggaran)||anggaran<10000||anggaran%500!==0){
 pesan.textContent="Anggaran minimal Rp10.000 dan harus kelipatan Rp500.";
 return;
 }
 
-const rewardPerTugas=500;
+if(!Number.isSafeInteger(rewardPerTugas)||rewardPerTugas<200){
+pesan.textContent="Imbalan minimal Rp200 per tugas.";
+return;
+}
+
+if(anggaran%rewardPerTugas!==0){
+pesan.textContent="Anggaran harus bisa dibagi rata dengan imbalan per tugas.";
+return;
+}
+
 const kuota=anggaran/rewardPerTugas;
 const biayaLayanan=anggaran*0.10;
 const totalTagihan=anggaran+biayaLayanan;

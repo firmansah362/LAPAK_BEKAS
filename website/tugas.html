@@ -65,10 +65,10 @@ button:focus-visible{outline:2px solid #d2a8ff;outline-offset:3px}
 </main>
 
 <script type="module">
-import {auth} from "./firebase.js";
+import {auth} from "./firebase-staging.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
-const API = "https://viralink-api.firmansahisa787.workers.dev";
+const API = "https://viralink-api-staging.firmansahisa787.workers.dev";
 const daftar = document.getElementById("daftar");
 const milik = document.getElementById("milik");
 const pesan = document.getElementById("pesan");
@@ -279,7 +279,7 @@ onAuthStateChanged(auth,async user=>{
   const kirimHeartbeat = async () => {
     try {
       const tokenAktivitas = await user.getIdToken();
-      await fetch("https://viralink-api.firmansahisa787.workers.dev/presence/heartbeat", {
+      await fetch("https://viralink-api-staging.firmansahisa787.workers.dev/presence/heartbeat", {
         method: "POST",
         headers: {"Authorization": "Bearer " + tokenAktivitas}
       });

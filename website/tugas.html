@@ -65,10 +65,10 @@ button:focus-visible{outline:2px solid #d2a8ff;outline-offset:3px}
 </main>
 
 <script type="module">
-import {auth} from "./firebase-staging.js";
+import {auth} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
-const API = "https://viralink-api-staging.firmansahisa787.workers.dev";
+const API = "https://viralink-api.firmansahisa787.workers.dev";
 const daftar = document.getElementById("daftar");
 const milik = document.getElementById("milik");
 const pesan = document.getElementById("pesan");
@@ -87,8 +87,26 @@ async function permintaan(path, options={}) {
   const token = await pengguna.getIdToken();
   const headers = new Headers(options.headers || {});
   headers.set("Authorization", "Bearer " + token);
-  const response = await fetch(API + path, {...options,headers});
-  const data = await response.json();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
+  let response;
+  let data;
+
+  try {
+    response = await fetch(API + path, {
+      ...options,
+      headers,
+      signal: controller.signal
+    });
+    data = await response.json();
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("Server ViraLink tidak merespons dalam 20 detik. Silakan coba lagi.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
   if (!response.ok || data.status === "gagal" || data.status === "ditolak") {
     throw new Error(data.pesan || "Permintaan gagal.");
   }
@@ -279,7 +297,7 @@ onAuthStateChanged(auth,async user=>{
   const kirimHeartbeat = async () => {
     try {
       const tokenAktivitas = await user.getIdToken();
-      await fetch("https://viralink-api-staging.firmansahisa787.workers.dev/presence/heartbeat", {
+      await fetch("https://viralink-api.firmansahisa787.workers.dev/presence/heartbeat", {
         method: "POST",
         headers: {"Authorization": "Bearer " + tokenAktivitas}
       });

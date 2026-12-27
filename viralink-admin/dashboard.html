@@ -175,10 +175,6 @@ Promotor Online: <strong id="jumlahPromotorOnline">Memuat...</strong>
 <div class="label">Kampanye Ditolak</div>
 <div class="number" id="ditolak">0</div>
 </div>
-<div class="card">
-<div class="label">Total Anggaran Kampanye</div>
-<div class="number" id="totalAnggaran">Rp0</div>
-</div>
 </div>
 
 <p id="pesan">Memuat data kampanye...</p>
@@ -233,7 +229,6 @@ function muatKampanye(){
   let menunggu=0;
   let disetujui=0;
   let ditolak=0;
-  let totalAnggaran=0;
 
   document.getElementById("total").textContent=hasil.size;
 
@@ -242,14 +237,11 @@ function muatKampanye(){
    if(data.status==="menunggu_pemeriksaan") menunggu++;
    if(data.status==="disetujui") disetujui++;
    if(data.status==="ditolak") ditolak++;
-   totalAnggaran+=Number(data.anggaran||0);
   });
 
   document.getElementById("menunggu").textContent=menunggu;
   document.getElementById("disetujui").textContent=disetujui;
   document.getElementById("ditolak").textContent=ditolak;
-  document.getElementById("totalAnggaran").textContent=
-   "Rp"+totalAnggaran.toLocaleString("id-ID");
 
 
   pesan.textContent=hasil.empty

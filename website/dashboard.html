@@ -89,8 +89,9 @@ footer{text-align:center;color:#81778f;padding:20px;font-size:11px}
 </div>
 
 <div class="card">
-<h3>Riwayat Tugas</h3>
-<p>Belum ada riwayat tugas.</p>
+<h3>Riwayat Promotor</h3>
+<p>Lihat tugas yang sudah dibayar beserta imbalan dan tanggalnya.</p>
+<button onclick="location.href='riwayat-tugas.html'">Buka Riwayat</button>
 </div>
 
 <div class="card">
@@ -195,15 +196,22 @@ async function muatTugasSayaDashboard() {
 
     wadah.replaceChildren();
 
-    if (!data.tugas?.length) {
-      wadah.append(elemenTugasDashboard("p","Kamu belum mengambil tugas."));
+    const tugasAktif = (data.tugas || []).filter(
+      tugas => tugas.status !== "dibayar"
+    );
+
+    if (!tugasAktif.length) {
+      wadah.append(elemenTugasDashboard(
+        "p",
+        "Belum ada tugas aktif. Tugas yang sudah dibayar tersedia di Riwayat Promotor."
+      ));
       return;
     }
 
     const rupiahTugas = angka =>
       "Rp" + Number(angka || 0).toLocaleString("id-ID");
 
-    for (const tugas of data.tugas) {
+    for (const tugas of tugasAktif) {
       const kartu = elemenTugasDashboard("div",undefined,"task-promotor");
       kartu.append(
         elemenTugasDashboard("h4","Tugas ViraLink"),

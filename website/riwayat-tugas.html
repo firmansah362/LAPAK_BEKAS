@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Riwayat Promotor - ViraLink</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark}
+body{margin:0;background:#09090f;font-family:Arial,sans-serif;color:#f5f3ff}
+header{background:linear-gradient(135deg,#171025,#35136b);padding:24px 18px 28px;border-bottom:1px solid #54258a}
+header h2{margin:0 0 7px;font-size:20px}
+header p{margin:0;color:#d8c5ff;font-size:13px}
+main{max-width:650px;margin:auto;padding:20px 16px 35px}
+.card{background:#15131e;padding:20px;border:1px solid #30263e;border-radius:18px;margin-bottom:15px}
+h3{font-size:16px;margin:0 0 14px}
+p{font-size:13px;line-height:1.6;color:#c4bbd0}
+button{border:0;border-radius:12px;padding:12px 17px;background:linear-gradient(135deg,#8b3dce,#6725ad);color:white;font-weight:bold;font-size:13px;cursor:pointer}
+.daftar{display:flex;flex-direction:column;gap:12px}
+.tugas{background:#20202d;border:1px solid #40334f;border-radius:12px;padding:15px}
+.tugas h3{margin:0 0 10px}
+.nilai{font-size:19px;font-weight:bold;color:#bd8cff;margin:8px 0}
+.status{font-size:12px;color:#a7e8bd}
+.info{font-size:12px;color:#aaa1bb}
+#pesan{font-size:13px;overflow-wrap:anywhere}
+footer{text-align:center;color:#81778f;padding:20px;font-size:11px}
+@media(max-width:420px){main{padding:15px 12px 30px}.card{padding:17px}}
+</style>
+</head>
+<body>
+<header>
+<h2>ViraLink</h2>
+<p>Riwayat Promotor</p>
+</header>
+
+<main>
+<div class="card">
+<button id="kembali">Kembali ke Dashboard</button>
+</div>
+
+<div class="card">
+<h3>Tugas Selesai dan Dibayar</h3>
+<p>Daftar tugas yang pembayarannya sudah tercatat.</p>
+<div id="pesan" role="status">Memuat riwayat...</div>
+<div id="daftar" class="daftar"></div>
+</div>
+
+<div class="card">
+<h3>Total Imbalan Dibayar</h3>
+<div class="nilai" id="total">Memuat...</div>
+</div>
+
+<div class="card">
+<button id="keluar">Keluar</button>
+</div>
+</main>
+
+<footer>© 2026 ViraLink</footer>
+
+<script type="module">
+import {auth,db} from "./firebase.js";
+import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const API = "https://viralink-api.firmansahisa787.workers.dev";
+const daftar = document.getElementById("daftar");
+const pesan = document.getElementById("pesan");
+const total = document.getElementById("total");
+
+function rupiah(angka) {
+  return "Rp" + Number(angka || 0).toLocaleString("id-ID");
+}
+
+function tanggal(nilai) {
+  if (!nilai) return "Tanggal tidak tersedia";
+  let hasil;
+  if (typeof nilai === "number") {
+    hasil = new Date(nilai < 1000000000000 ? nilai * 1000 : nilai);
+  } else {
+    hasil = new Date(nilai);
+  }
+  if (Number.isNaN(hasil.getTime())) return "Tanggal tidak tersedia";
+  return hasil.toLocaleString("id-ID", {
+    dateStyle:"medium",
+    timeStyle:"short"
+  });
+}
+
+function buatElemen(tag, teks, kelas) {
+  const elemen = document.createElement(tag);
+  if (teks !== undefined) elemen.textContent = teks;
+  if (kelas) elemen.className = kelas;
+  return elemen;
+}
+
+onAuthStateChanged(auth, async user => {
+  if (!user) {
+    location.href = "akun.html";
+    return;
+  }
+
+  try {
+    const profil = await getDoc(doc(db,"users",user.uid));
+    if (!profil.exists() || profil.data().role !== "promotor") {
+      location.href = "akun.html";
+      return;
+    }
+
+    const token = await user.getIdToken();
+    const response = await fetch(API + "/tasks/mine", {
+      headers: {"Authorization":"Bearer " + token}
+    });
+    const data = await response.json();
+
+    if (!response.ok || data.status !== "berhasil") {
+      throw new Error(data.pesan || "Gagal memuat riwayat tugas.");
+    }
+
+    const tugasSelesai = (data.tugas || []).filter(
+      tugas => tugas.status === "dibayar"
+    );
+
+    daftar.replaceChildren();
+
+    if (!tugasSelesai.length) {
+      pesan.textContent = "Belum ada tugas yang dibayar.";
+      total.textContent = rupiah(0);
+      return;
+    }
+
+    pesan.textContent = tugasSelesai.length + " tugas ditemukan.";
+    let jumlah = 0;
+
+    for (const tugas of tugasSelesai) {
+      jumlah += Number(tugas.reward || 0);
+
+      const kartu = buatElemen("div",undefined,"tugas");
+      kartu.append(
+        buatElemen("h3","Tugas ViraLink"),
+        buatElemen("div",rupiah(tugas.reward),"nilai"),
+        buatElemen("div","Status: Sudah dibayar","status"),
+        buatElemen(
+          "div",
+          "Tanggal aktivitas: " + tanggal(tugas.submitted_at || tugas.claimed_at),
+          "info"
+        )
+      );
+      daftar.append(kartu);
+    }
+
+    total.textContent = rupiah(jumlah);
+  } catch (error) {
+    pesan.textContent = "Gagal memuat riwayat: " + error.message;
+    total.textContent = "-";
+  }
+});
+
+document.getElementById("kembali").onclick = () => {
+  location.href = "dashboard.html";
+};
+
+document.getElementById("keluar").onclick = async () => {
+  await signOut(auth);
+  location.href = "akun.html";
+};
+</script>
+</body>
+</html>

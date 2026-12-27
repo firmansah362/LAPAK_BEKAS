@@ -18,6 +18,10 @@ main{padding:20px 16px 35px;max-width:650px;margin:auto}
 .task h3{margin:0 0 12px;color:#fff;font-size:18px}
 .task p{line-height:1.65;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;color:#c4bbd0}
 .task strong{display:inline-block;color:#d2a8ff;font-size:17px;margin:5px 0}
+.detail-kampanye{margin-top:12px;border-top:1px solid #30263e;padding-top:10px}
+.detail-kampanye summary{cursor:pointer;color:#d2a8ff;font-weight:bold;padding:8px 0}
+.detail-isi{padding-top:8px}
+
 button{border:0;background:linear-gradient(135deg,#8b3dce,#6725ad);color:white;padding:13px 17px;border-radius:12px;font-weight:bold;cursor:pointer;font-size:14px}
 button:disabled{opacity:.55;cursor:wait}
 .secondary{background:#21172e;color:#d9baff;border:1px solid #67418a;margin-top:8px}
@@ -36,6 +40,87 @@ button:focus-visible{outline:2px solid #d2a8ff;outline-offset:3px}
  header{padding:23px 17px 26px}
  header h2{font-size:21px}
 }
+
+/* Tampilan daftar pekerjaan bergaya percakapan */
+.task{
+  padding:12px 14px;
+  margin-bottom:9px;
+  border-radius:15px;
+  background:#15131e;
+  border:1px solid #30263e;
+  box-shadow:none;
+}
+.task-row{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-width:0;
+}
+.task-avatar{
+  width:53px;
+  height:53px;
+  flex:0 0 53px;
+  border-radius:50%;
+  overflow:hidden;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:linear-gradient(135deg,#7138b8,#321454);
+  color:white;
+  font-size:21px;
+  font-weight:bold;
+}
+.task-avatar img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+.task-main{flex:1;min-width:0}
+.task-top{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+}
+.task-top h3{
+  margin:0;
+  font-size:15px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.task-reward{
+  color:#c99aff;
+  font-size:13px;
+  font-weight:bold;
+  white-space:nowrap;
+}
+.task-preview{
+  color:#aaa1bb;
+  font-size:13px;
+  margin:6px 0 0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.task-bottom{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  margin-top:7px;
+  color:#aaa1bb;
+  font-size:11px;
+}
+.task-bottom span:first-child{color:#bda4d5}
+.detail-kampanye{
+  margin-top:10px;
+  padding-top:8px;
+}
+.detail-kampanye summary{
+  font-size:13px;
+}
+
 </style>
 </head>
 <body>
@@ -137,10 +222,59 @@ async function muatKampanye() {
 
   for (const kampanye of data.kampanye) {
     const kartu = elemen("div",undefined,"task");
-    kartu.append(elemen("h3",kampanye.nama || "Kampanye"));
-    kartu.append(elemen("p",kampanye.deskripsi || "Tidak ada deskripsi."));
-    kartu.append(elemen("strong",rupiah(kampanye.rewardPerTugas) + " per tugas"));
-    kartu.append(elemen("p",`Sisa kuota: ${kampanye.sisaKuota}`));
+
+    const baris = elemen("div",undefined,"task-row");
+    const avatar = elemen("div",undefined,"task-avatar");
+
+    if(kampanye.fotoUrl){
+      const gambarAvatar = elemen("img");
+      gambarAvatar.src = kampanye.fotoUrl;
+      gambarAvatar.alt = "Foto kampanye";
+      gambarAvatar.loading = "lazy";
+      avatar.append(gambarAvatar);
+    } else {
+      avatar.textContent = (kampanye.nama || "V").trim().charAt(0).toUpperCase();
+    }
+
+    const utama = elemen("div",undefined,"task-main");
+    const atas = elemen("div",undefined,"task-top");
+    atas.append(
+      elemen("h3",kampanye.nama || "Kampanye"),
+      elemen("span",rupiah(kampanye.rewardPerTugas),"task-reward")
+    );
+
+    const deskripsiSingkat = (kampanye.deskripsi || "Buka untuk melihat petunjuk pekerjaan.")
+      .replace(/\\s+/g," ").trim();
+
+    utama.append(
+      atas,
+      elemen("p",deskripsiSingkat,"task-preview")
+    );
+
+    const bawah = elemen("div",undefined,"task-bottom");
+    bawah.append(
+      elemen("span","Pekerjaan tersedia"),
+      elemen("span",`Sisa kuota: ${kampanye.sisaKuota}`)
+    );
+
+    utama.append(bawah);
+    baris.append(avatar,utama);
+    kartu.append(baris);
+
+    const detail = elemen("details",undefined,"detail-kampanye");
+    const ringkasan = elemen("summary","Lihat Detail Kampanye");
+    const isi = elemen("div",undefined,"detail-isi");
+    if(kampanye.fotoUrl){
+      const foto=elemen("img");
+      foto.src=kampanye.fotoUrl;
+      foto.alt="Foto kampanye";
+      foto.loading="lazy";
+      foto.style.cssText="display:block;width:100%;max-height:300px;object-fit:contain;border-radius:12px;margin:8px 0 14px;background:#09090f";
+      isi.append(foto);
+    }
+    isi.append(elemen("p",kampanye.deskripsi || "Tidak ada deskripsi."));
+    isi.append(elemen("strong",rupiah(kampanye.rewardPerTugas) + " per tugas"));
+    isi.append(elemen("p",`Sisa kuota: ${kampanye.sisaKuota}`));
 
     const tombol = elemen("button","Ambil Tugas");
     tombol.onclick = async () => {
@@ -160,7 +294,10 @@ async function muatKampanye() {
         tombol.textContent = "Ambil Tugas";
       }
     };
-    kartu.append(tombol);
+
+    isi.append(tombol);
+    detail.append(ringkasan,isi);
+    kartu.append(detail);
     daftar.append(kartu);
   }
 }
@@ -306,7 +443,7 @@ onAuthStateChanged(auth,async user=>{
     }
   };
 
-  await kirimHeartbeat();
+  kirimHeartbeat();
   heartbeatTimer = setInterval(kirimHeartbeat, 60000);
 
   await muatSemua();

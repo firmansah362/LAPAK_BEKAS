@@ -121,6 +121,100 @@ button:focus-visible{outline:2px solid #d2a8ff;outline-offset:3px}
   font-size:13px;
 }
 
+
+/* Tampilan pekerjaan seperti percakapan WhatsApp */
+#daftar{
+  background:#0d0d13;
+  border:1px solid #292333;
+  border-radius:18px;
+  padding:13px 10px;
+}
+.task.chat-message{
+  background:transparent;
+  border:0;
+  box-shadow:none;
+  padding:0;
+  margin:0 0 16px;
+}
+.chat-bubble{
+  width:94%;
+  margin-left:auto;
+  padding:14px;
+  border-radius:16px 5px 16px 16px;
+  background:#241a32;
+  border:1px solid #49315f;
+  box-shadow:0 4px 12px #0003;
+}
+.chat-meta{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:9px;
+}
+.chat-meta h3{
+  margin:0;
+  color:#fff;
+  font-size:16px;
+}
+.chat-label{
+  color:#c49be9;
+  font-size:10px;
+  white-space:nowrap;
+}
+.chat-bubble img{
+  display:block;
+  width:100%;
+  max-height:230px;
+  object-fit:contain;
+  border-radius:11px;
+  margin:8px 0;
+  background:#09090f;
+}
+.chat-bubble p{
+  color:#e2d9ec;
+  font-size:14px;
+  line-height:1.6;
+  margin:8px 0;
+}
+.chat-info{
+  display:flex;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+  background:#171020;
+  padding:10px;
+  border-radius:10px;
+  margin:12px 0;
+}
+.chat-reward{
+  color:#d8aaff;
+  font-weight:bold;
+}
+.chat-quota{
+  color:#c8bbd4;
+  font-size:12px;
+}
+.chat-detail{
+  border-top:1px solid #49315f;
+  padding-top:9px;
+  margin-top:10px;
+}
+.chat-detail summary{
+  color:#d5b1fa;
+  cursor:pointer;
+  font-size:13px;
+  font-weight:bold;
+  padding:5px 0;
+}
+button.claim-campaign{
+  width:100%;
+  margin-top:12px;
+  padding:14px;
+  font-size:15px;
+  background:linear-gradient(135deg,#9145d0,#6124a5);
+}
+
 </style>
 </head>
 <body>
@@ -221,62 +315,42 @@ async function muatKampanye() {
   }
 
   for (const kampanye of data.kampanye) {
-    const kartu = elemen("div",undefined,"task");
+    const kartu = elemen("div",undefined,"task chat-message");
+    const bubble = elemen("div",undefined,"chat-bubble");
 
-    const baris = elemen("div",undefined,"task-row");
-    const avatar = elemen("div",undefined,"task-avatar");
-
-    if(kampanye.fotoUrl){
-      const gambarAvatar = elemen("img");
-      gambarAvatar.src = kampanye.fotoUrl;
-      gambarAvatar.alt = "Foto kampanye";
-      gambarAvatar.loading = "lazy";
-      avatar.append(gambarAvatar);
-    } else {
-      avatar.textContent = (kampanye.nama || "V").trim().charAt(0).toUpperCase();
-    }
-
-    const utama = elemen("div",undefined,"task-main");
-    const atas = elemen("div",undefined,"task-top");
-    atas.append(
+    const meta = elemen("div",undefined,"chat-meta");
+    meta.append(
       elemen("h3",kampanye.nama || "Kampanye"),
-      elemen("span",rupiah(kampanye.rewardPerTugas),"task-reward")
+      elemen("span","KAMPANYE","chat-label")
     );
+    bubble.append(meta);
 
-    const deskripsiSingkat = (kampanye.deskripsi || "Buka untuk melihat petunjuk pekerjaan.")
-      .replace(/\\s+/g," ").trim();
-
-    utama.append(
-      atas,
-      elemen("p",deskripsiSingkat,"task-preview")
-    );
-
-    const bawah = elemen("div",undefined,"task-bottom");
-    bawah.append(
-      elemen("span","Pekerjaan tersedia"),
-      elemen("span",`Sisa kuota: ${kampanye.sisaKuota}`)
-    );
-
-    utama.append(bawah);
-    baris.append(avatar,utama);
-    kartu.append(baris);
-
-    const detail = elemen("details",undefined,"detail-kampanye");
-    const ringkasan = elemen("summary","Lihat Detail Kampanye");
-    const isi = elemen("div",undefined,"detail-isi");
     if(kampanye.fotoUrl){
-      const foto=elemen("img");
-      foto.src=kampanye.fotoUrl;
-      foto.alt="Foto kampanye";
-      foto.loading="lazy";
-      foto.style.cssText="display:block;width:100%;max-height:300px;object-fit:contain;border-radius:12px;margin:8px 0 14px;background:#09090f";
-      isi.append(foto);
+      const foto = elemen("img");
+      foto.src = kampanye.fotoUrl;
+      foto.alt = "Foto kampanye";
+      foto.loading = "lazy";
+      bubble.append(foto);
     }
-    isi.append(elemen("p",kampanye.deskripsi || "Tidak ada deskripsi."));
-    isi.append(elemen("strong",rupiah(kampanye.rewardPerTugas) + " per tugas"));
-    isi.append(elemen("p",`Sisa kuota: ${kampanye.sisaKuota}`));
 
-    const tombol = elemen("button","Ambil Tugas");
+    bubble.append(
+      elemen("p",kampanye.deskripsi || "Buka detail untuk melihat petunjuk kampanye.")
+    );
+
+    const info = elemen("div",undefined,"chat-info");
+    info.append(
+      elemen("span",rupiah(kampanye.rewardPerTugas) + " per tugas","chat-reward"),
+      elemen("span",`Sisa kuota: ${kampanye.sisaKuota}`,"chat-quota")
+    );
+    bubble.append(info);
+
+    const detail = elemen("details",undefined,"chat-detail");
+    const ringkasan = elemen("summary","Lihat petunjuk kampanye");
+    const isi = elemen("div");
+    isi.append(elemen("p",kampanye.deskripsi || "Tidak ada deskripsi."));
+
+    const tombol = elemen("button","Klaim Kampanye");
+    tombol.className = "claim-campaign";
     tombol.onclick = async () => {
       tombol.disabled = true;
       tombol.textContent = "Memproses...";
@@ -286,18 +360,19 @@ async function muatKampanye() {
           headers:{"Content-Type":"application/json"},
           body:JSON.stringify({campaignId:kampanye.id})
         });
-        tampilPesan(hasil.pesan || "Tugas berhasil diambil.");
+        tampilPesan(hasil.pesan || "Kampanye berhasil diklaim.");
         await muatSemua();
       } catch (e) {
         tampilPesan(e.message,true);
         tombol.disabled = false;
-        tombol.textContent = "Ambil Tugas";
+        tombol.textContent = "Klaim Kampanye";
       }
     };
 
     isi.append(tombol);
     detail.append(ringkasan,isi);
-    kartu.append(detail);
+    bubble.append(detail);
+    kartu.append(bubble);
     daftar.append(kartu);
   }
 }

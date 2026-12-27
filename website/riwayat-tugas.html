@@ -47,6 +47,13 @@ footer{text-align:center;color:#81778f;padding:20px;font-size:11px}
 
 
 <div class="card">
+<h3>Riwayat Penarikan</h3>
+<p>Daftar permintaan penarikan saldo dan status pemeriksaannya.</p>
+<div id="pesanPenarikan" role="status">Memuat riwayat penarikan...</div>
+<div id="daftarPenarikan" class="daftar"></div>
+</div>
+
+<div class="card">
 <button id="keluar">Keluar</button>
 </div>
 </main>
@@ -61,6 +68,8 @@ import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-fir
 const API = "https://viralink-api.firmansahisa787.workers.dev";
 const daftar = document.getElementById("daftar");
 const pesan = document.getElementById("pesan");
+const daftarPenarikan = document.getElementById("daftarPenarikan");
+const pesanPenarikan = document.getElementById("pesanPenarikan");
 
 function rupiah(angka) {
   return "Rp" + Number(angka || 0).toLocaleString("id-ID");
@@ -114,6 +123,68 @@ onAuthStateChanged(auth, async user => {
     const tugasSelesai = (data.tugas || []).filter(
       tugas => tugas.status === "dibayar"
     );
+
+    try {
+      const responsePenarikan = await fetch(API + "/withdrawals/mine", {
+        headers: {"Authorization":"Bearer " + token}
+      });
+      const dataPenarikan = await responsePenarikan.json();
+
+      if (!responsePenarikan.ok || dataPenarikan.status !== "berhasil") {
+        throw new Error(dataPenarikan.pesan || "Riwayat penarikan gagal dimuat.");
+      }
+
+      const labelStatus = {
+        menunggu: "Menunggu pemeriksaan admin",
+        diproses: "Sedang diproses",
+        dibayar: "Sudah dibayar",
+        ditolak: "Ditolak"
+      };
+
+      const items = dataPenarikan.penarikan || [];
+      daftarPenarikan.replaceChildren();
+
+      if (!items.length) {
+        pesanPenarikan.textContent = "Belum ada permintaan penarikan.";
+      } else {
+        pesanPenarikan.textContent = items.length + " permintaan penarikan ditemukan.";
+
+        for (const item of items) {
+          const kartu = buatElemen("div", undefined, "tugas");
+          const biaya = Number(item.transfer_fee || 0);
+          const bersih = Number(item.net_amount ?? (Number(item.amount || 0) - biaya));
+
+          kartu.append(
+            buatElemen("h3", "Penarikan saldo"),
+            buatElemen("div", "Nominal kotor: " + rupiah(item.amount), "nilai"),
+            buatElemen(
+              "p",
+              "Biaya transfer: " + rupiah(biaya) + " | Diterima: " + rupiah(bersih)
+            ),
+            buatElemen(
+              "div",
+              "Status: " + (labelStatus[item.status] || item.status || "Tidak diketahui"),
+              "status"
+            ),
+            buatElemen(
+              "div",
+              "Diajukan: " + tanggal(item.requested_at),
+              "info"
+            )
+          );
+
+          if (item.rejection_reason) {
+            kartu.append(
+              buatElemen("p", "Alasan penolakan: " + item.rejection_reason)
+            );
+          }
+
+          daftarPenarikan.append(kartu);
+        }
+      }
+    } catch (errorPenarikan) {
+      pesanPenarikan.textContent = "Gagal memuat riwayat penarikan: " + errorPenarikan.message;
+    }
 
     daftar.replaceChildren();
 

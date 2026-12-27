@@ -112,10 +112,6 @@ footer{text-align:center;color:#81778f;padding:20px;font-size:11px}
 <p id="pesanPenarikan" aria-live="polite"></p>
 </div>
 
-<div class="card">
-<h3>Riwayat Penarikan</h3>
-<div id="riwayatPenarikan">Memuat riwayat...</div>
-</div>
 
 <div class="card">
 <button id="keluar">Keluar</button>
@@ -349,63 +345,6 @@ const pesanTarik = document.getElementById("pesanPenarikan");
 const formTarik = document.getElementById("formPenarikan");
 const tombolTarik = document.getElementById("tombolTarik");
 
-async function muatRiwayatPenarikan() {
-  const wadah = document.getElementById("riwayatPenarikan");
-  try {
-    const tokenRiwayat = await user.getIdToken();
-    const responseRiwayat = await fetch("https://viralink-api.firmansahisa787.workers.dev/withdrawals/mine", {
-      headers: {"Authorization":"Bearer " + tokenRiwayat}
-    });
-    const dataRiwayat = await responseRiwayat.json();
-    if (!responseRiwayat.ok || dataRiwayat.status !== "berhasil") {
-      throw new Error(dataRiwayat.pesan || "Riwayat gagal dimuat");
-    }
-
-    wadah.replaceChildren();
-    const daftar = dataRiwayat.penarikan || [];
-    if (!daftar.length) {
-      wadah.textContent = "Belum ada permintaan penarikan.";
-      return;
-    }
-
-    const labelStatus = {
-      menunggu: "Menunggu pemeriksaan admin",
-      diproses: "Sedang diproses",
-      dibayar: "Sudah dibayar",
-      ditolak: "Ditolak"
-    };
-
-    daftar.forEach(item => {
-      const kotak = document.createElement("div");
-      kotak.style.cssText = "border-top:1px solid #edf0f7;padding:12px 0";
-      const nominal = document.createElement("strong");
-      nominal.textContent = "Nominal kotor: " + rupiah(item.amount);
-
-      const biaya = Number(item.transfer_fee || 0);
-      const bersih = Number(item.net_amount ?? (item.amount - biaya));
-
-      const rincian = document.createElement("p");
-      rincian.textContent = "Biaya transfer: " + rupiah(biaya) +
-        " | Diterima: " + rupiah(bersih);
-
-      const status = document.createElement("p");
-      status.textContent = "Status: " + (labelStatus[item.status] || item.status);
-      const tanggal = document.createElement("small");
-      tanggal.textContent = "Diajukan: " + new Date(item.requested_at).toLocaleString("id-ID");
-      kotak.append(nominal, rincian, status, tanggal);
-
-      if (item.rejection_reason) {
-        const alasan = document.createElement("p");
-        alasan.textContent = "Alasan penolakan: " + item.rejection_reason;
-        kotak.append(alasan);
-      }
-      wadah.append(kotak);
-    });
-  } catch (error) {
-    wadah.textContent = error.message;
-  }
-}
-
 formTarik.addEventListener("submit", async(event) => {
   event.preventDefault();
   pesanTarik.textContent = "";
@@ -455,7 +394,6 @@ formTarik.addEventListener("submit", async(event) => {
     saldo.saldo_tersedia = Number(saldo.saldo_tersedia || 0) - Number(hasilTarik.amount || 0);
     document.getElementById("saldoTersedia").textContent = rupiah(saldo.saldo_tersedia);
     formTarik.reset();
-    await muatRiwayatPenarikan();
     tombolTarik.disabled = false;
     tombolTarik.textContent = "Ajukan Tarik Tunai";
   } catch (error) {
@@ -465,7 +403,6 @@ formTarik.addEventListener("submit", async(event) => {
   }
 });
 
-await muatRiwayatPenarikan();
 }catch(error){
 document.getElementById("pesanPenarikan").textContent = "Gagal memuat profil: " + error.message;
 }

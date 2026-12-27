@@ -109,7 +109,24 @@ async function verifikasiPengiklan(request, env) {
   if (!auth.ok) return auth;
 
   if (auth.uid === ADMIN_UID) {
-    return await verifikasiAdmin(request, env);
+    const url =
+      `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/admins/${ADMIN_UID}`;
+
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${auth.token}` }
+    });
+
+    if (!response.ok) {
+      return { ok: false, status: 403, pesan: "Status admin tidak dapat diverifikasi" };
+    }
+
+    const dokumen = await response.json();
+
+    if (dokumen.fields?.aktif?.booleanValue !== true) {
+      return { ok: false, status: 403, pesan: "Akun admin belum aktif" };
+    }
+
+    return auth;
   }
 
   const profilUrl =
@@ -393,6 +410,31 @@ export default {
       }
     }
 
+    if (url.pathname === "/campaign/task-counts" && request.method === "GET") {
+      try {
+        const auth = await verifikasiPengiklan(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) {
+          return json({status:"gagal",pesan:"Database tugas belum tersedia"},500);
+        }
+
+        const hasil = await env.DB.prepare(`
+          SELECT campaign_id, COUNT(DISTINCT promotor_uid) AS jumlah_promotor
+          FROM campaign_tasks
+          WHERE pengiklan_uid = ? AND status != 'ditolak'
+          GROUP BY campaign_id
+        `).bind(auth.uid).all();
+
+        return json({
+          status:"berhasil",
+          counts:hasil.results || []
+        });
+      } catch (error) {
+        console.error("Gagal menghitung promotor kampanye:",error);
+        return json({status:"gagal",pesan:"Jumlah promotor gagal dimuat"},500);
+      }
+    }
+
     if (url.pathname === "/campaign/payment-info" && request.method === "GET") {
       try {
         const auth = await verifikasiPengiklan(request, env);
@@ -535,6 +577,160 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/campaign/photo-upload" && request.method === "POST") {
+      try {
+        const auth = await verifikasiPengiklan(request, env);
+        if (!auth.ok) return json(auth, auth.status);
+        if (!env.DB) return json({status:"gagal",pesan:"Database foto belum tersedia"},500);
+
+        const form = await request.formData();
+        const campaignId = String(form.get("campaignId") || "").trim();
+        const foto = form.get("foto");
+
+        if (!campaignId || campaignId.length > 200 ||
+            !foto || typeof foto.arrayBuffer !== "function") {
+          return json({status:"gagal",pesan:"ID kampanye dan foto wajib diisi"},400);
+        }
+
+        if (foto.type !== "image/jpeg" || foto.size <= 0 || foto.size > 500000) {
+          return json({status:"gagal",pesan:"Foto harus JPEG dan maksimal 500 KB"},413);
+        }
+
+        const urlDokumen =
+          `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/campaigns/${encodeURIComponent(campaignId)}`;
+
+        const response = await fetch(urlDokumen, {
+          headers:{Authorization:`Bearer ${auth.token}`}
+        });
+
+        if (!response.ok) {
+          return json({status:"gagal",pesan:"Kampanye tidak ditemukan"},404);
+        }
+
+        const dokumen = await response.json();
+        if (dokumen.fields?.pengiklanUid?.stringValue !== auth.uid) {
+          return json({status:"gagal",pesan:"Kampanye bukan milik akun ini"},403);
+        }
+
+        const bytes = await foto.arrayBuffer();
+        await env.DB.prepare(`
+          INSERT INTO campaign_photos
+            (campaign_id,advertiser_uid,mime_type,file_size,image_data,uploaded_at)
+          VALUES (?,?,?,?,?,?)
+          ON CONFLICT(campaign_id) DO UPDATE SET
+            advertiser_uid=excluded.advertiser_uid,
+            mime_type=excluded.mime_type,
+            file_size=excluded.file_size,
+            image_data=excluded.image_data,
+            uploaded_at=excluded.uploaded_at
+        `).bind(
+          campaignId,auth.uid,"image/jpeg",foto.size,bytes,new Date().toISOString()
+        ).run();
+
+        return json({status:"berhasil",pesan:"Foto kampanye berhasil disimpan"});
+      } catch (error) {
+        console.error("Gagal menyimpan foto kampanye:",error);
+        return json({status:"gagal",pesan:"Foto kampanye gagal disimpan"},500);
+      }
+    }
+
+    if (url.pathname === "/campaign/photo" && request.method === "GET") {
+      try {
+        if (!env.DB) return json({status:"gagal",pesan:"Database foto belum tersedia"},500);
+
+        const campaignId = (url.searchParams.get("campaignId") || "").trim();
+        if (!campaignId || campaignId.length > 200) {
+          return json({status:"gagal",pesan:"ID kampanye tidak valid"},400);
+        }
+
+        const auth = await verifikasiToken(request,env);
+        if (!auth.ok) return json(auth,auth.status);
+
+        const urlDokumen =
+          `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/campaigns/${encodeURIComponent(campaignId)}`;
+
+        const response = await fetch(urlDokumen,{
+          headers:{Authorization:`Bearer ${auth.token}`}
+        });
+
+        if (!response.ok) {
+          return json({status:"gagal",pesan:"Kampanye tidak ditemukan"},404);
+        }
+
+        const dokumen = await response.json();
+        const pemilik = dokumen.fields?.pengiklanUid?.stringValue === auth.uid;
+
+        if (!pemilik) {
+          const profilUrl =
+            `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/users/${auth.uid}`;
+
+          const profilResponse = await fetch(profilUrl,{
+            headers:{Authorization:`Bearer ${auth.token}`}
+          });
+
+          if (!profilResponse.ok) {
+            return json({status:"gagal",pesan:"Profil akun tidak dapat diperiksa"},403);
+          }
+
+          const profil = await profilResponse.json();
+          if (profil.fields?.role?.stringValue !== "promotor") {
+            return json({status:"gagal",pesan:"Akses foto kampanye ditolak"},403);
+          }
+
+          if (
+            dokumen.fields?.status?.stringValue !== "disetujui" ||
+            dokumen.fields?.paymentStatus?.stringValue !== "dibayar"
+          ) {
+            return json({status:"gagal",pesan:"Kampanye belum tersedia untuk promotor"},403);
+          }
+        }
+
+        const foto = await env.DB.prepare(`
+          SELECT mime_type,image_data
+          FROM campaign_photos
+          WHERE campaign_id=? AND advertiser_uid=?
+          LIMIT 1
+        `).bind(
+          campaignId,
+          dokumen.fields?.pengiklanUid?.stringValue || ""
+        ).first();
+
+        if (!foto) {
+          return json({status:"gagal",pesan:"Foto kampanye tidak ditemukan"},404);
+        }
+
+        const bytes = foto.image_data instanceof Uint8Array
+          ? foto.image_data
+          : Array.isArray(foto.image_data)
+            ? new Uint8Array(foto.image_data)
+            : foto.image_data instanceof ArrayBuffer
+              ? new Uint8Array(foto.image_data)
+              : null;
+
+        if (!bytes || !bytes.length) {
+          return json({status:"gagal",pesan:"Data foto tidak valid"},500);
+        }
+
+        return new Response(bytes,{
+          status:200,
+          headers:{
+            "Content-Type":"image/jpeg",
+            "Content-Disposition":"inline",
+            "Cache-Control":"private, no-store",
+            "X-Content-Type-Options":"nosniff",
+            "Access-Control-Allow-Origin":origin && IZIN_ASAL.includes(origin) ? origin : "",
+            "Access-Control-Allow-Methods":"GET, OPTIONS",
+            "Access-Control-Allow-Headers":"Content-Type, Authorization",
+            "Vary":"Origin"
+          }
+        });
+      } catch (error) {
+        console.error("Gagal membaca foto kampanye:",error);
+        return json({status:"gagal",pesan:"Foto kampanye gagal dibuka"},500);
+      }
+    }
+
     if (url.pathname === "/tasks/available" && request.method === "GET") {
       try {
         const auth = await verifikasiPromotor(request, env);
@@ -553,42 +749,62 @@ export default {
         const nilaiTanggal = Object.fromEntries(bagianTanggal.map(x => [x.type, x.value]));
         const tanggal = `${nilaiTanggal.year}-${nilaiTanggal.month}-${nilaiTanggal.day}`;
 
-        const hasilFirestore = await fetch(
-          `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents:runQuery`,
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${auth.token}`,
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              structuredQuery: {
-                from: [{ collectionId: "campaigns" }],
-                where: {
-                  compositeFilter: {
-                    op: "AND",
-                    filters: [
-                      {
-                        fieldFilter: {
-                          field: { fieldPath: "status" },
-                          op: "EQUAL",
-                          value: { stringValue: "disetujui" }
+        const [
+          hasilFirestore,
+          hasilKuota,
+          hasilHarian,
+          hasilDiambil,
+          hasilFoto
+        ] = await Promise.all([
+          fetch(
+            `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents:runQuery`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${auth.token}`,
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({
+                structuredQuery: {
+                  from: [{ collectionId: "campaigns" }],
+                  where: {
+                    compositeFilter: {
+                      op: "AND",
+                      filters: [
+                        {
+                          fieldFilter: {
+                            field: { fieldPath: "status" },
+                            op: "EQUAL",
+                            value: { stringValue: "disetujui" }
+                          }
+                        },
+                        {
+                          fieldFilter: {
+                            field: { fieldPath: "paymentStatus" },
+                            op: "EQUAL",
+                            value: { stringValue: "dibayar" }
+                          }
                         }
-                      },
-                      {
-                        fieldFilter: {
-                          field: { fieldPath: "paymentStatus" },
-                          op: "EQUAL",
-                          value: { stringValue: "dibayar" }
-                        }
-                      }
-                    ]
+                      ]
+                    }
                   }
                 }
-              }
-            })
-          }
-        );
+              })
+            }
+          ),
+          env.DB.prepare(
+            "SELECT campaign_id, COUNT(*) AS terpakai FROM campaign_tasks WHERE status != 'ditolak' GROUP BY campaign_id"
+          ).all(),
+          env.DB.prepare(
+            "SELECT COUNT(*) AS jumlah FROM campaign_tasks WHERE promotor_uid = ? AND day_key = ?"
+          ).bind(auth.uid, tanggal).first(),
+          env.DB.prepare(
+            "SELECT campaign_id FROM campaign_tasks WHERE promotor_uid = ?"
+          ).bind(auth.uid).all(),
+          env.DB.prepare(
+            "SELECT campaign_id FROM campaign_photos"
+          ).all()
+        ]);
 
         if (!hasilFirestore.ok) {
           return json({
@@ -599,24 +815,16 @@ export default {
 
         const dataFirestore = await hasilFirestore.json();
 
-        const hasilKuota = await env.DB.prepare(
-          "SELECT campaign_id, COUNT(*) AS terpakai FROM campaign_tasks WHERE status != 'ditolak' GROUP BY campaign_id"
-        ).all();
-
-        const hasilHarian = await env.DB.prepare(
-          "SELECT COUNT(*) AS jumlah FROM campaign_tasks WHERE promotor_uid = ? AND day_key = ?"
-        ).bind(auth.uid, tanggal).first();
-
-        const hasilDiambil = await env.DB.prepare(
-          "SELECT campaign_id FROM campaign_tasks WHERE promotor_uid = ?"
-        ).bind(auth.uid).all();
-
         const kuotaTerpakai = new Map(
           (hasilKuota.results || []).map(x => [x.campaign_id, Number(x.terpakai)])
         );
 
         const sudahDiambil = new Set(
           (hasilDiambil.results || []).map(x => x.campaign_id)
+        );
+
+        const fotoTersedia = new Set(
+          (hasilFoto.results || []).map(x => x.campaign_id)
         );
 
         const jumlahHariIni = Number(hasilHarian?.jumlah || 0);
@@ -654,7 +862,10 @@ export default {
             nama: fields.nama?.stringValue || "",
             deskripsi: fields.deskripsi?.stringValue || "",
             rewardPerTugas: reward,
-            sisaKuota
+            sisaKuota,
+            fotoUrl: fotoTersedia.has(id)
+              ? `https://viralink-api.firmansahisa787.workers.dev/campaign/photo?campaignId=${encodeURIComponent(id)}`
+              : null
           });
         }
 

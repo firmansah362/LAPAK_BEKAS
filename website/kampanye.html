@@ -141,6 +141,10 @@ button:hover{filter:brightness(1.15)}
 <label>Deskripsi tugas</label>
 <textarea id="deskripsi" maxlength="1000" required placeholder="Jelaskan tugas yang harus dilakukan promotor"></textarea>
 
+<label>Foto kampanye dari galeri (opsional)</label>
+<input id="fotoKampanye" type="file" accept="image/jpeg,image/png,image/webp">
+<small>Pilih gambar yang tersimpan di galeri HP. Foto dikompres otomatis maksimal 500 KB.</small>
+
 <label>Anggaran promosi (rupiah)</label>
 <input id="anggaran" type="number" min="10000" step="500" required placeholder="Minimal Rp10.000">
 
@@ -399,13 +403,30 @@ const kartu=document.createElement("div");
 kartu.className="info";
 const judul=document.createElement("strong");
 judul.textContent=k.nama||"Kampanye";
+
+const foto=document.createElement("img");
+foto.alt="Foto kampanye";
+foto.loading="lazy";
+foto.style.cssText="display:block;width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin:12px 0;";
+(async()=>{
+try{
+const token=await pengguna.getIdToken();
+const response=await fetch("https://viralink-api.firmansahisa787.workers.dev/campaign/photo?campaignId="+encodeURIComponent(k.id),{headers:{Authorization:"Bearer "+token}});
+if(!response.ok){foto.remove();return;}
+const objectUrl=URL.createObjectURL(await response.blob());
+foto.onload=()=>URL.revokeObjectURL(objectUrl);
+foto.onerror=()=>{URL.revokeObjectURL(objectUrl);foto.remove();};
+foto.src=objectUrl;
+}catch(error){foto.remove();}
+})();
+
 const status=document.createElement("p");
 status.textContent="Status: "+(k.status||"belum diketahui");
 const tagihan=document.createElement("p");
 tagihan.textContent="Total tagihan: "+rupiah(Number(k.totalTagihan)||0);
 const pembayaran=document.createElement("p");
 pembayaran.textContent="Pembayaran: "+(k.paymentStatus==="dibayar"?"Sudah dikonfirmasi Admin":"Belum dikonfirmasi");
-kartu.append(judul,status,tagihan,pembayaran);
+kartu.append(judul,foto,status,tagihan,pembayaran);
 daftar.appendChild(kartu);
 if(k.status==="disetujui"&&k.paymentStatus!=="dibayar"){
 try{await tampilkanPembayaran(k,kartu);}
@@ -457,6 +478,50 @@ pesan.textContent="Gagal memeriksa akun: "+error.message;
 
 document.getElementById("tombolMuatKampanye").addEventListener("click",muatKampanyeSaya);
 
+
+async function kompresFotoKampanye(file){
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
+    throw new Error("Format foto harus JPG, PNG, atau WebP.");
+  }
+
+  const gambar=await createImageBitmap(file);
+  const kanvas=document.createElement("canvas");
+  let lebar=gambar.width;
+  let tinggi=gambar.height;
+  const skala=Math.min(1,1200/Math.max(lebar,tinggi));
+  lebar=Math.max(1,Math.round(lebar*skala));
+  tinggi=Math.max(1,Math.round(tinggi*skala));
+  const konteks=kanvas.getContext("2d");
+  let hasil=null;
+
+  try{
+    for(let i=0;i<12;i++){
+      kanvas.width=lebar;
+      kanvas.height=tinggi;
+      konteks.drawImage(gambar,0,0,lebar,tinggi);
+      const kualitas=[0.82,0.72,0.62,0.52][i%4];
+      hasil=await new Promise(resolve=>kanvas.toBlob(resolve,"image/jpeg",kualitas));
+      if(!hasil)throw new Error("Gagal mengompres foto.");
+      if(hasil.size<=500000)break;
+      if(i%4===3){
+        lebar=Math.max(1,Math.round(lebar*0.85));
+        tinggi=Math.max(1,Math.round(tinggi*0.85));
+      }
+    }
+  }finally{
+    gambar.close();
+  }
+
+  if(!hasil||hasil.size>500000){
+    throw new Error("Foto masih terlalu besar setelah dikompres. Pilih foto lain.");
+  }
+
+  return new File([hasil],"foto-kampanye.jpg",{
+    type:"image/jpeg",
+    lastModified:Date.now()
+  });
+}
+
 form.addEventListener("submit",async(e)=>{
 e.preventDefault();
 
@@ -467,6 +532,17 @@ return;
 
 const nama=document.getElementById("nama").value.trim();
 const deskripsi=document.getElementById("deskripsi").value.trim();
+const fileFoto=document.getElementById("fotoKampanye").files[0];
+let fotoKampanye=null;
+if(fileFoto){
+  try{
+    pesan.textContent="Mengompres foto kampanye...";
+    fotoKampanye=await kompresFotoKampanye(fileFoto);
+  }catch(error){
+    pesan.textContent=error.message;
+    return;
+  }
+}
 const anggaran=Number(anggaranInput.value);
 const rewardPerTugas=Number(document.getElementById("rewardPerTugas").value);
 
@@ -492,7 +568,7 @@ const totalTagihan=anggaran+biayaLayanan;
 
 pesan.textContent="Mengirim pengajuan...";
 try{
-await addDoc(collection(db,"campaigns"),{
+const kampanyeBaru=await addDoc(collection(db,"campaigns"),{
 nama,
 deskripsi,
 anggaran,
@@ -504,7 +580,30 @@ pengiklanUid:pengguna.uid,
 status:"menunggu_pemeriksaan",
 createdAt:serverTimestamp()
 });
-pesan.textContent="Pengajuan berhasil dikirim dan menunggu pemeriksaan Admin. Instruksi pembayaran tersedia setelah kampanye disetujui.";
+
+let fotoGagal=false;
+
+if(fotoKampanye){
+  try{
+    const dataFoto=new FormData();
+    dataFoto.append("campaignId",kampanyeBaru.id);
+    dataFoto.append("foto",fotoKampanye);
+    const token=await pengguna.getIdToken();
+    const responseFoto=await fetch("https://viralink-api.firmansahisa787.workers.dev/campaign/photo-upload",{
+      method:"POST",
+      headers:{Authorization:"Bearer "+token},
+      body:dataFoto
+    });
+    const hasilFoto=await responseFoto.json();
+    if(!responseFoto.ok)fotoGagal=true;
+  }catch(error){
+    fotoGagal=true;
+  }
+}
+
+pesan.textContent=fotoGagal
+  ? "Kampanye berhasil disimpan dan menunggu pemeriksaan Admin, tetapi foto gagal diunggah. Jangan kirim kampanye ulang."
+  : "Pengajuan berhasil dikirim dan menunggu pemeriksaan Admin. Instruksi pembayaran tersedia setelah kampanye disetujui.";
 form.reset();
 hitung();
 await muatKampanyeSaya();

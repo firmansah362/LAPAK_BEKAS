@@ -449,10 +449,30 @@ async function muatKampanye() {
 
     if(kampanye.fotoUrl){
       const foto = elemen("img");
-      foto.src = kampanye.fotoUrl;
       foto.alt = "Foto kampanye";
       foto.loading = "lazy";
       bubble.append(foto);
+
+      (async()=>{
+        try{
+          const token = await pengguna.getIdToken();
+          const response = await fetch(
+            API + "/campaign/photo?campaignId=" + encodeURIComponent(kampanye.id),
+            {headers:{Authorization:"Bearer " + token}}
+          );
+          if(!response.ok){foto.remove();return;}
+
+          const objectUrl = URL.createObjectURL(await response.blob());
+          foto.onload = ()=>URL.revokeObjectURL(objectUrl);
+          foto.onerror = ()=>{
+            URL.revokeObjectURL(objectUrl);
+            foto.remove();
+          };
+          foto.src = objectUrl;
+        }catch(error){
+          foto.remove();
+        }
+      })();
     }
 
     bubble.append(

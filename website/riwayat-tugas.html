@@ -45,10 +45,6 @@ footer{text-align:center;color:#81778f;padding:20px;font-size:11px}
 <div id="daftar" class="daftar"></div>
 </div>
 
-<div class="card">
-<h3>Total Imbalan Dibayar</h3>
-<div class="nilai" id="total">Memuat...</div>
-</div>
 
 <div class="card">
 <button id="keluar">Keluar</button>
@@ -65,7 +61,6 @@ import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-fir
 const API = "https://viralink-api.firmansahisa787.workers.dev";
 const daftar = document.getElementById("daftar");
 const pesan = document.getElementById("pesan");
-const total = document.getElementById("total");
 
 function rupiah(angka) {
   return "Rp" + Number(angka || 0).toLocaleString("id-ID");
@@ -124,15 +119,12 @@ onAuthStateChanged(auth, async user => {
 
     if (!tugasSelesai.length) {
       pesan.textContent = "Belum ada tugas yang dibayar.";
-      total.textContent = rupiah(0);
       return;
     }
 
     pesan.textContent = tugasSelesai.length + " tugas ditemukan.";
-    let jumlah = 0;
 
     for (const tugas of tugasSelesai) {
-      jumlah += Number(tugas.reward || 0);
 
       const kartu = buatElemen("div",undefined,"tugas");
       kartu.append(
@@ -148,10 +140,8 @@ onAuthStateChanged(auth, async user => {
       daftar.append(kartu);
     }
 
-    total.textContent = rupiah(jumlah);
   } catch (error) {
     pesan.textContent = "Gagal memuat riwayat: " + error.message;
-    total.textContent = "-";
   }
 });
 

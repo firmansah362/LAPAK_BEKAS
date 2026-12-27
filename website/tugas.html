@@ -363,11 +363,6 @@ main>button.secondary{
 <div id="daftar"><div class="empty">Memuat kampanye...</div></div>
 </section>
 
-<section>
-<h2>Tugas saya</h2>
-<div id="milik"><div class="empty">Memuat tugas...</div></div>
-</section>
-
 <button class="secondary" onclick="location.href='dashboard.html'">Kembali ke Dashboard</button>
 </main>
 
@@ -377,7 +372,6 @@ import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.5.1/fire
 
 const API = "https://viralink-api.firmansahisa787.workers.dev";
 const daftar = document.getElementById("daftar");
-const milik = document.getElementById("milik");
 const pesan = document.getElementById("pesan");
 const batas = document.getElementById("batas");
 let pengguna = null;
@@ -571,53 +565,12 @@ async function kirimBukti(taskId, input, tombol) {
   }
 }
 
-async function muatTugasSaya() {
-  milik.replaceChildren(elemen("div","Memuat tugas...","empty"));
-  const data = await permintaan("/tasks/mine");
-  milik.replaceChildren();
-
-  if (!data.tugas?.length) {
-    milik.append(elemen("div","Kamu belum mengambil tugas.","empty"));
-    return;
-  }
-
-  for (const tugas of data.tugas) {
-    const kartu = elemen("div",undefined,"task");
-    kartu.append(elemen("h3","Tugas ViraLink"));
-    kartu.append(elemen("p","Imbalan: " + rupiah(tugas.reward)));
-    kartu.append(elemen("div","Status: " + tugas.status,"status"));
-
-    if (tugas.status === "diambil") {
-      kartu.append(elemen("p","Unggah foto sebagai bukti bahwa tugas sudah dikerjakan."));
-      const input = document.createElement("input");
-      input.type = "file";
-      input.accept = "image/jpeg,image/png,image/webp";
-      input.className = "upload";
-      const catatan = elemen("small","Foto akan dikompres otomatis sebelum dikirim.");
-      const tombol = elemen("button","Kirim Bukti");
-      tombol.style.marginTop = "10px";
-      tombol.onclick = () => kirimBukti(tugas.id,input,tombol);
-      kartu.append(input,catatan,tombol);
-    } else if (tugas.status === "dikirim") {
-      kartu.append(elemen("small","Bukti sudah dikirim dan menunggu pemeriksaan admin."));
-    } else if (tugas.status === "disetujui") {
-      kartu.append(elemen("small","Tugas disetujui. Menunggu proses pembayaran."));
-    } else if (tugas.status === "dibayar") {
-      kartu.append(elemen("small","Pembayaran tugas sudah dicatat."));
-    } else if (tugas.status === "ditolak") {
-      kartu.append(elemen("small","Tugas ditolak. Hubungi admin jika perlu penjelasan."));
-    }
-    milik.append(kartu);
-  }
-}
-
 async function muatSemua() {
   try {
-    await Promise.all([muatKampanye(),muatTugasSaya()]);
+    await muatKampanye();
   } catch (e) {
     tampilPesan(e.message,true);
     daftar.replaceChildren(elemen("div","Gagal memuat kampanye.","empty"));
-    milik.replaceChildren(elemen("div","Gagal memuat tugas.","empty"));
   }
 }
 

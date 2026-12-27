@@ -33,6 +33,18 @@ footer{text-align:center;color:#81778f;padding:20px;font-size:11px}
  .nilai{font-size:20px}
  header{padding:22px 17px}
 }
+
+#daftarTugasSaya{display:flex;flex-direction:column;gap:12px}
+#daftarTugasSaya .task-promotor{
+  background:#202c33;border:1px solid #34434a;
+  border-radius:12px;padding:14px;margin:0;
+}
+#daftarTugasSaya .task-promotor h4{font-size:15px;margin:0 0 9px;color:#fff}
+#daftarTugasSaya .task-promotor p{font-size:13px}
+#daftarTugasSaya .status-promotor{font-size:12px;color:#d7b8ff}
+#daftarTugasSaya input[type=file]{font-size:12px}
+#pesanTugasSaya{font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+
 </style>
 </head>
 <body>
@@ -68,6 +80,12 @@ footer{text-align:center;color:#81778f;padding:20px;font-size:11px}
 <h3>Tugas Promosi</h3>
 <p>Lihat kampanye dan tugas promosi yang tersedia.</p>
 <button onclick="location.href='tugas.html'">Lihat Daftar Tugas</button>
+</div>
+
+<div class="card" id="cardTugasSaya">
+<h3>Tugas Saya</h3>
+<div id="pesanTugasSaya" role="status"></div>
+<div id="daftarTugasSaya">Memuat tugas...</div>
 </div>
 
 <div class="card">
@@ -110,6 +128,152 @@ import {auth,db} from "./firebase.js";
 import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
+
+let penggunaTugasDashboard = null;
+
+function elemenTugasDashboard(tag, teks, kelas) {
+  const node = document.createElement(tag);
+  if (teks !== undefined) node.textContent = teks;
+  if (kelas) node.className = kelas;
+  return node;
+}
+
+function pesanTugasDashboard(teks, gagal=false) {
+  const wadah = document.getElementById("pesanTugasSaya");
+  wadah.textContent = teks;
+  wadah.style.color = gagal ? "#ff9999" : "#a7e8bd";
+}
+
+async function kompresFotoDashboard(file) {
+  if (!file.type.startsWith("image/")) throw new Error("Pilih file gambar.");
+  if (!["image/jpeg","image/png","image/webp"].includes(file.type))
+    throw new Error("Format foto harus JPG, PNG, atau WebP.");
+
+  const gambar = await createImageBitmap(file);
+  const kanvas = document.createElement("canvas");
+  let lebar = gambar.width;
+  let tinggi = gambar.height;
+  const skala = Math.min(1,1600 / Math.max(lebar,tinggi));
+  lebar = Math.max(1,Math.round(lebar * skala));
+  tinggi = Math.max(1,Math.round(tinggi * skala));
+  kanvas.width = lebar;
+  kanvas.height = tinggi;
+
+  const ubah = kualitas => new Promise(resolve => {
+    kanvas.getContext("2d").drawImage(gambar,0,0,lebar,tinggi);
+    kanvas.toBlob(resolve,"image/jpeg",kualitas);
+  });
+
+  let hasil = await ubah(0.82);
+  while (hasil && hasil.size > 1200000 && lebar > 700 && tinggi > 700) {
+    lebar = Math.max(1,Math.round(lebar * 0.85));
+    tinggi = Math.max(1,Math.round(tinggi * 0.85));
+    kanvas.width = lebar;
+    kanvas.height = tinggi;
+    hasil = await ubah(0.68);
+  }
+  gambar.close();
+
+  if (!hasil || hasil.size > 1300000)
+    throw new Error("Foto terlalu besar. Pilih foto yang lebih kecil.");
+  return hasil;
+}
+
+async function muatTugasSayaDashboard() {
+  const wadah = document.getElementById("daftarTugasSaya");
+  wadah.replaceChildren(elemenTugasDashboard("p","Memuat tugas..."));
+
+  try {
+    const token = await penggunaTugasDashboard.getIdToken();
+    const response = await fetch(
+      "https://viralink-api.firmansahisa787.workers.dev/tasks/mine",
+      {headers:{"Authorization":"Bearer " + token}}
+    );
+    const data = await response.json();
+    if (!response.ok || data.status !== "berhasil")
+      throw new Error(data.pesan || "Gagal memuat tugas.");
+
+    wadah.replaceChildren();
+
+    if (!data.tugas?.length) {
+      wadah.append(elemenTugasDashboard("p","Kamu belum mengambil tugas."));
+      return;
+    }
+
+    const rupiahTugas = angka =>
+      "Rp" + Number(angka || 0).toLocaleString("id-ID");
+
+    for (const tugas of data.tugas) {
+      const kartu = elemenTugasDashboard("div",undefined,"task-promotor");
+      kartu.append(
+        elemenTugasDashboard("h4","Tugas ViraLink"),
+        elemenTugasDashboard("p","Imbalan: " + rupiahTugas(tugas.reward)),
+        elemenTugasDashboard("div","Status: " + tugas.status,"status-promotor")
+      );
+
+      if (tugas.status === "diambil") {
+        kartu.append(elemenTugasDashboard("p","Unggah foto sebagai bukti tugas."));
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/jpeg,image/png,image/webp";
+
+        const tombol = elemenTugasDashboard("button","Kirim Bukti");
+        tombol.style.marginTop = "10px";
+        tombol.onclick = async () => {
+          if (!input.files?.[0]) {
+            pesanTugasDashboard("Pilih foto bukti terlebih dahulu.",true);
+            return;
+          }
+
+          tombol.disabled = true;
+          tombol.textContent = "Mengompres foto...";
+          try {
+            const foto = await kompresFotoDashboard(input.files[0]);
+            const form = new FormData();
+            form.append("taskId",tugas.id);
+            form.append("foto",foto,"bukti.jpg");
+
+            tombol.textContent = "Mengirim bukti...";
+            const tokenKirim = await penggunaTugasDashboard.getIdToken();
+            const hasilResponse = await fetch(
+              "https://viralink-api.firmansahisa787.workers.dev/tasks/submit-proof",
+              {
+                method:"POST",
+                headers:{"Authorization":"Bearer " + tokenKirim},
+                body:form
+              }
+            );
+            const hasil = await hasilResponse.json();
+            if (!hasilResponse.ok || ["gagal","ditolak"].includes(hasil.status))
+              throw new Error(hasil.pesan || "Pengiriman bukti gagal.");
+
+            pesanTugasDashboard(hasil.pesan || "Bukti berhasil dikirim.");
+            await muatTugasSayaDashboard();
+          } catch (error) {
+            pesanTugasDashboard(error.message,true);
+            tombol.disabled = false;
+            tombol.textContent = "Kirim Bukti";
+          }
+        };
+
+        kartu.append(input,tombol);
+      } else if (tugas.status === "dikirim") {
+        kartu.append(elemenTugasDashboard("p","Bukti dikirim, menunggu pemeriksaan admin."));
+      } else if (tugas.status === "disetujui") {
+        kartu.append(elemenTugasDashboard("p","Tugas disetujui, menunggu pembayaran."));
+      } else if (tugas.status === "dibayar") {
+        kartu.append(elemenTugasDashboard("p","Pembayaran tugas sudah dicatat."));
+      } else if (tugas.status === "ditolak") {
+        kartu.append(elemenTugasDashboard("p","Tugas ditolak. Hubungi admin jika perlu penjelasan."));
+      }
+
+      wadah.append(kartu);
+    }
+  } catch (error) {
+    wadah.replaceChildren(elemenTugasDashboard("p","Gagal memuat tugas: " + error.message));
+  }
+}
+
 let heartbeatTimer = null;
 
 onAuthStateChanged(auth,async(user)=>{
@@ -135,6 +299,7 @@ if(data.role!=="promotor"){
 location.href="akun.html";
 return;
 }
+penggunaTugasDashboard = user;
 document.getElementById("nama").textContent=data.nama;
 
 const kirimHeartbeat = async () => {
@@ -170,6 +335,7 @@ document.getElementById("saldoTersedia").textContent = rupiah(saldo.saldo_tersed
 document.getElementById("saldoTertunda").textContent = rupiah(saldo.saldo_tertunda);
 
 document.getElementById("totalDibayar").textContent = rupiah(saldo.total_dibayar);
+await muatTugasSayaDashboard();
 
 const pesanTarik = document.getElementById("pesanPenarikan");
 const formTarik = document.getElementById("formPenarikan");

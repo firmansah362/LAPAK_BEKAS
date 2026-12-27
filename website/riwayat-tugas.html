@@ -39,22 +39,10 @@ footer{text-align:center;color:#81778f;padding:20px;font-size:11px}
 </div>
 
 <div class="card">
-<h3>Tugas Selesai dan Dibayar</h3>
-<p>Daftar tugas yang pembayarannya sudah tercatat.</p>
+<h3>Riwayat Promotor</h3>
+<p>Riwayat tugas yang sudah dibayar dan permintaan penarikan saldo.</p>
 <div id="pesan" role="status">Memuat riwayat...</div>
 <div id="daftar" class="daftar"></div>
-</div>
-
-
-<div class="card">
-<h3>Riwayat Penarikan</h3>
-<p>Daftar permintaan penarikan saldo dan status pemeriksaannya.</p>
-<div id="pesanPenarikan" role="status">Memuat riwayat penarikan...</div>
-<div id="daftarPenarikan" class="daftar"></div>
-</div>
-
-<div class="card">
-<button id="keluar">Keluar</button>
 </div>
 </main>
 
@@ -62,29 +50,29 @@ footer{text-align:center;color:#81778f;padding:20px;font-size:11px}
 
 <script type="module">
 import {auth,db} from "./firebase.js";
-import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const API = "https://viralink-api.firmansahisa787.workers.dev";
 const daftar = document.getElementById("daftar");
 const pesan = document.getElementById("pesan");
-const daftarPenarikan = document.getElementById("daftarPenarikan");
-const pesanPenarikan = document.getElementById("pesanPenarikan");
 
 function rupiah(angka) {
   return "Rp" + Number(angka || 0).toLocaleString("id-ID");
 }
 
+function waktu(nilai) {
+  if (!nilai) return 0;
+  const hasil = typeof nilai === "number"
+    ? new Date(nilai < 1000000000000 ? nilai * 1000 : nilai)
+    : new Date(nilai);
+  return Number.isNaN(hasil.getTime()) ? 0 : hasil.getTime();
+}
+
 function tanggal(nilai) {
-  if (!nilai) return "Tanggal tidak tersedia";
-  let hasil;
-  if (typeof nilai === "number") {
-    hasil = new Date(nilai < 1000000000000 ? nilai * 1000 : nilai);
-  } else {
-    hasil = new Date(nilai);
-  }
-  if (Number.isNaN(hasil.getTime())) return "Tanggal tidak tersedia";
-  return hasil.toLocaleString("id-ID", {
+  const hasil = waktu(nilai);
+  if (!hasil) return "Tanggal tidak tersedia";
+  return new Date(hasil).toLocaleString("id-ID", {
     dateStyle:"medium",
     timeStyle:"short"
   });
@@ -111,104 +99,84 @@ onAuthStateChanged(auth, async user => {
     }
 
     const token = await user.getIdToken();
-    const response = await fetch(API + "/tasks/mine", {
-      headers: {"Authorization":"Bearer " + token}
-    });
-    const data = await response.json();
+    const headers = {"Authorization":"Bearer " + token};
 
-    if (!response.ok || data.status !== "berhasil") {
-      throw new Error(data.pesan || "Gagal memuat riwayat tugas.");
+    const [responseTugas, responsePenarikan] = await Promise.all([
+      fetch(API + "/tasks/mine", {headers}),
+      fetch(API + "/withdrawals/mine", {headers})
+    ]);
+
+    const [dataTugas, dataPenarikan] = await Promise.all([
+      responseTugas.json(),
+      responsePenarikan.json()
+    ]);
+
+    if (!responseTugas.ok || dataTugas.status !== "berhasil") {
+      throw new Error(dataTugas.pesan || "Riwayat tugas gagal dimuat.");
+    }
+    if (!responsePenarikan.ok || dataPenarikan.status !== "berhasil") {
+      throw new Error(dataPenarikan.pesan || "Riwayat penarikan gagal dimuat.");
     }
 
-    const tugasSelesai = (data.tugas || []).filter(
-      tugas => tugas.status === "dibayar"
-    );
+    const riwayat = [];
 
-    try {
-      const responsePenarikan = await fetch(API + "/withdrawals/mine", {
-        headers: {"Authorization":"Bearer " + token}
-      });
-      const dataPenarikan = await responsePenarikan.json();
+    for (const tugas of (dataTugas.tugas || [])) {
+      if (tugas.status !== "dibayar") continue;
 
-      if (!responsePenarikan.ok || dataPenarikan.status !== "berhasil") {
-        throw new Error(dataPenarikan.pesan || "Riwayat penarikan gagal dimuat.");
-      }
+      const tanggalAktivitas = tugas.submitted_at || tugas.claimed_at;
+      const kartu = buatElemen("div", undefined, "tugas");
+      kartu.append(
+        buatElemen("h3", "Tugas selesai"),
+        buatElemen("div", rupiah(tugas.reward), "nilai"),
+        buatElemen("div", "Status: Sudah dibayar", "status"),
+        buatElemen("div", "Tanggal: " + tanggal(tanggalAktivitas), "info")
+      );
 
-      const labelStatus = {
-        menunggu: "Menunggu pemeriksaan admin",
-        diproses: "Sedang diproses",
-        dibayar: "Sudah dibayar",
-        ditolak: "Ditolak"
-      };
-
-      const items = dataPenarikan.penarikan || [];
-      daftarPenarikan.replaceChildren();
-
-      if (!items.length) {
-        pesanPenarikan.textContent = "Belum ada permintaan penarikan.";
-      } else {
-        pesanPenarikan.textContent = items.length + " permintaan penarikan ditemukan.";
-
-        for (const item of items) {
-          const kartu = buatElemen("div", undefined, "tugas");
-          const biaya = Number(item.transfer_fee || 0);
-          const bersih = Number(item.net_amount ?? (Number(item.amount || 0) - biaya));
-
-          kartu.append(
-            buatElemen("h3", "Penarikan saldo"),
-            buatElemen("div", "Nominal kotor: " + rupiah(item.amount), "nilai"),
-            buatElemen(
-              "p",
-              "Biaya transfer: " + rupiah(biaya) + " | Diterima: " + rupiah(bersih)
-            ),
-            buatElemen(
-              "div",
-              "Status: " + (labelStatus[item.status] || item.status || "Tidak diketahui"),
-              "status"
-            ),
-            buatElemen(
-              "div",
-              "Diajukan: " + tanggal(item.requested_at),
-              "info"
-            )
-          );
-
-          if (item.rejection_reason) {
-            kartu.append(
-              buatElemen("p", "Alasan penolakan: " + item.rejection_reason)
-            );
-          }
-
-          daftarPenarikan.append(kartu);
-        }
-      }
-    } catch (errorPenarikan) {
-      pesanPenarikan.textContent = "Gagal memuat riwayat penarikan: " + errorPenarikan.message;
+      riwayat.push({waktu: waktu(tanggalAktivitas), kartu});
     }
 
+    const labelStatus = {
+      menunggu: "Menunggu pemeriksaan admin",
+      diproses: "Sedang diproses",
+      dibayar: "Sudah dibayar",
+      ditolak: "Ditolak"
+    };
+
+    for (const item of (dataPenarikan.penarikan || [])) {
+      const biaya = Number(item.transfer_fee || 0);
+      const bersih = Number(item.net_amount ?? (Number(item.amount || 0) - biaya));
+
+      const kartu = buatElemen("div", undefined, "tugas");
+      kartu.append(
+        buatElemen("h3", "Penarikan saldo"),
+        buatElemen("div", "Nominal kotor: " + rupiah(item.amount), "nilai"),
+        buatElemen("p", "Biaya transfer: " + rupiah(biaya) + " | Diterima: " + rupiah(bersih)),
+        buatElemen(
+          "div",
+          "Status: " + (labelStatus[item.status] || item.status || "Tidak diketahui"),
+          "status"
+        ),
+        buatElemen("div", "Diajukan: " + tanggal(item.requested_at), "info")
+      );
+
+      if (item.rejection_reason) {
+        kartu.append(buatElemen("p", "Alasan penolakan: " + item.rejection_reason));
+      }
+
+      riwayat.push({waktu: waktu(item.requested_at), kartu});
+    }
+
+    riwayat.sort((a, b) => b.waktu - a.waktu);
     daftar.replaceChildren();
 
-    if (!tugasSelesai.length) {
-      pesan.textContent = "Belum ada tugas yang dibayar.";
+    if (!riwayat.length) {
+      pesan.textContent = "Belum ada riwayat.";
       return;
     }
 
-    pesan.textContent = tugasSelesai.length + " tugas ditemukan.";
-
-    for (const tugas of tugasSelesai) {
-
-      const kartu = buatElemen("div",undefined,"tugas");
-      kartu.append(
-        buatElemen("h3","Tugas ViraLink"),
-        buatElemen("div",rupiah(tugas.reward),"nilai"),
-        buatElemen("div","Status: Sudah dibayar","status"),
-        buatElemen(
-          "div",
-          "Tanggal aktivitas: " + tanggal(tugas.submitted_at || tugas.claimed_at),
-          "info"
-        )
-      );
-      daftar.append(kartu);
+    pesan.textContent = riwayat.length + " riwayat ditemukan.";
+    for (const item of riwayat) {
+      daftar.append(item.kartu);
     }
 
   } catch (error) {
@@ -218,11 +186,6 @@ onAuthStateChanged(auth, async user => {
 
 document.getElementById("kembali").onclick = () => {
   location.href = "dashboard.html";
-};
-
-document.getElementById("keluar").onclick = async () => {
-  await signOut(auth);
-  location.href = "akun.html";
 };
 </script>
 </body>

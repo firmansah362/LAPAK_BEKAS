@@ -150,13 +150,14 @@ button:focus-visible,a:focus-visible{outline:2px solid #d7aaff;outline-offset:3p
 </nav>
 
 <script type="module">
-import {auth,db} from "./firebase-staging.js";
+import {auth,db} from "./firebase.js";
 import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
   doc,getDoc,collection,getDocs,query,where
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const ADMIN_UID="R3rzW1x8eATobfL7dczfX1fKP8F2";
+const API="https://viralink-api.firmansahisa787.workers.dev";
 
 const rupiah = nilai => new Intl.NumberFormat("id-ID", {
   style:"currency",currency:"IDR",maximumFractionDigits:0
@@ -176,7 +177,7 @@ const statusKampanye = status => {
   return daftar[status] || [String(status || "Belum ada status").replaceAll("_"," "), "neutral"];
 };
 
-function tampilkanKampanye(dokumen) {
+function tampilkanKampanye(dokumen, hitunganPromotor = {}) {
   const wadah = document.getElementById("daftarKampanye");
   wadah.replaceChildren();
 
@@ -221,7 +222,8 @@ function tampilkanKampanye(dokumen) {
       ["Anggaran",rupiah(data.anggaran)],
       ["Kuota",String(Number(data.kuota)||0)+" tugas"],
       ["Imbalan per tugas",rupiah(data.rewardPerTugas)],
-      ["Biaya layanan",rupiah(data.biayaLayanan)]
+      ["Biaya layanan",rupiah(data.biayaLayanan)],
+      ["Promotor",hitunganPromotor[item.id] === undefined ? "Belum tersedia" : hitunganPromotor[item.id] + " orang"]
     ];
 
     nilai.forEach(([label,isi]) => {
@@ -275,7 +277,22 @@ async function muatKampanye(uid) {
     document.getElementById("jumlahKampanye").textContent =
       kampanye.length + " KAMPANYE";
 
-    tampilkanKampanye(kampanye);
+    let hitunganPromotor = {};
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const response = await fetch(API + "/campaign/task-counts", {
+        headers: { Authorization: "Bearer " + token }
+      });
+      if (!response.ok) throw new Error("Hitungan promotor tidak tersedia");
+      const hasilHitungan = await response.json();
+      for (const item of hasilHitungan.counts || []) {
+        hitunganPromotor[item.campaign_id] = Number(item.jumlah_promotor) || 0;
+      }
+    } catch (error) {
+      console.error("Gagal memuat jumlah promotor:", error);
+    }
+
+    tampilkanKampanye(kampanye, hitunganPromotor);
   } catch(error) {
     console.error("Gagal memuat kampanye pengiklan:",error);
     daftar.innerHTML = '<div class="empty-state">Kampanye belum dapat dimuat. Periksa koneksi internet lalu muat ulang halaman.</div>';
